@@ -414,7 +414,9 @@ body.light .fld input,body.light .cinput{color:#241a0c;background:#fffdf6}
 .ytFrameWrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .ytLegal{color:#9d9078;font-size:calc(var(--u)*15);line-height:1.6;text-align:center;margin:0}
 
+.gbtnWrap{margin-top:calc(var(--u)*12);display:flex;justify-content:center;min-height:calc(var(--u)*46)}
 </style>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
 <div class="app">
@@ -1152,6 +1154,23 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
       .catch(function () { return { ok: false, status: 0, data: { error: 'مش قادر يوصل للسيرفر' } }; });
   }
   window.selkawyApi = api;
+  window.selkawyGoogle = function (response) {
+    if (!response || !response.credential) return;
+    api('/auth/google', { method: 'POST', body: { credential: response.credential } }).then(function (r) {
+      if (!r.ok) { if (window.toast) window.toast(r.data.error || 'الدخول بجوجل مش شغال'); return; }
+      setTok(r.data.token);
+      window.selkawyMe = r.data.user;
+      if (typeof renderMe === 'function') renderMe();
+      if (window.toast) window.toast('أهلًا بيك يا ' + (r.data.user.display_name || ''));
+    });
+  };
+  window.selkawyMountGoogle = function () {
+    var box = document.getElementById('gbtn');
+    if (!box || !window.google || !google.accounts || !google.accounts.id) return false;
+    google.accounts.id.initialize({ client_id: '458437238787-d02hn2coeumvh1gd1kgkcvjh7gf13c.apps.googleusercontent.com', callback: window.selkawyGoogle, ux_mode: 'popup' });
+    google.accounts.id.renderButton(box, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with', locale: 'ar', width: 300 });
+    return true;
+  };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
   function when(ts) {
@@ -1177,9 +1196,11 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
       '<div class="fld"><label>اسم المستخدم</label><input id="auHandle" type="text" placeholder="ahmed_1990" autocapitalize="off"></div>' +
       '<div class="fld"><label>كلمة السر</label><input id="auPass" type="password" placeholder="8 حروف على الأقل"></div>' +
       '<button class="btnGold" id="auGo">' + (signup ? 'إنشاء الحساب' : 'دخول') + '</button>' +
-      '<button class="btnGhost" disabled>الدخول بجوجل (قريبًا)</button>' +
+      '<div id="gbtn" class="gbtnWrap"></div>' +
       '<p class="authErr" id="auErr"></p>';
     box.querySelectorAll('.atab').forEach(function (b) { b.addEventListener('click', function () { renderAuth(b.dataset.m); }); });
+    var tries = 0;
+    (function mount() { if (window.selkawyMountGoogle && window.selkawyMountGoogle()) return; if (tries++ < 30) setTimeout(mount, 300); })();
     document.getElementById('auGo').addEventListener('click', function () { submitAuth(signup); });
   }
 
