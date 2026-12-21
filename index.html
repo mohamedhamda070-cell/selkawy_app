@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0805">
 <title>السلكاوي</title>
-
-
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{
   --u: calc(min(100vw, 480px) / 1080);
@@ -34,7 +35,7 @@ body{min-height:100dvh;display:flex;justify-content:center}
 .lbl{font-size:calc(var(--u)*23);color:#a08b56}
 
 .head{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;
-  gap:calc(var(--u)*16);padding:calc(var(--u)*58) calc(var(--u)*40) 0}
+  gap:calc(var(--u)*16);padding:calc(calc(var(--u)*58) + env(safe-area-inset-top)) calc(var(--u)*40) 0}
 .brand{display:flex;align-items:center;gap:calc(var(--u)*18);min-width:0;flex:1}
 .tile{width:calc(var(--u)*92);height:calc(var(--u)*92);flex:0 0 auto;border-radius:calc(var(--u)*24);
   display:flex;align-items:center;justify-content:center;font-size:calc(var(--u)*46);font-weight:700;color:var(--gold1);
