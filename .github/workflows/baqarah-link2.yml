@@ -1,0 +1,40 @@
+name: Link baqarah parts v2
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  link:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Attach the three parts to the Baqarah row
+        run: |
+          python3 - <<'PY'
+          p = 'index.html'
+          s = open(p, encoding='utf-8').read()
+          base = 'https://selkawy-api.mohamedhamda070.workers.dev/audio/'
+          anchor = "'TbO-Y6Godyg']"
+          repl = ("'TbO-Y6Godyg', ['" + base + "tanani-baqarah-1.mp3','"
+                  + base + "tanani-baqarah-2.mp3','" + base + "tanani-baqarah-3.mp3']]")
+          if 'tanani-baqarah-1' in s:
+              print('already linked')
+          elif anchor in s:
+              s = s.replace(anchor, repl, 1)
+              open(p, 'w', encoding='utf-8').write(s)
+              print('patched')
+          else:
+              print('anchor missing')
+          PY
+          git config user.email "actions@users.noreply.github.com"
+          git config user.name "github-actions"
+          if git diff --quiet; then
+            echo "no change"
+          else
+            git commit -am "attach baqarah parts"
+            git push
+          fi
