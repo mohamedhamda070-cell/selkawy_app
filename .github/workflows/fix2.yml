@@ -1,0 +1,27 @@
+name: Restore working workflow
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Put back the last green Android workflow
+        run: |
+          git config user.email "actions@users.noreply.github.com"
+          git config user.name "github-actions"
+          git checkout c81e8fa -- .github/workflows/android.yml
+          if git diff --cached --quiet; then
+            echo "already the same"
+          else
+            git commit -m "restore last working android workflow"
+            git push
+          fi
