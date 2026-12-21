@@ -1,0 +1,41 @@
+name: Link baqarah parts
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  link:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Add the three parts to the Baqarah entry
+        run: |
+          python3 - <<'PY'
+          p = 'index.html'
+          s = open(p, encoding='utf-8').read()
+          base = 'https://selkawy-api.mohamedhamda070.workers.dev/audio/'
+          old = "['سورة البقرة كاملة — المصحف المرتل', '1:55:32', 'TbO-Y6Godyg']"
+          new = ("['سورة البقرة كاملة — المصحف المرتل', '1:55:32', 'TbO-Y6Godyg', ['"
+                 + base + "tanani-baqarah-1.mp3','" + base + "tanani-baqarah-2.mp3','"
+                 + base + "tanani-baqarah-3.mp3']]")
+          if 'tanani-baqarah-1' in s:
+              print('already linked')
+          elif old in s:
+              s = s.replace(old, new, 1)
+              open(p, 'w', encoding='utf-8').write(s)
+              print('patched')
+          else:
+              print('pattern not found')
+          PY
+          git config user.email "actions@users.noreply.github.com"
+          git config user.name "github-actions"
+          if git diff --quiet; then
+            echo "no change"
+          else
+            git commit -am "link baqarah parts from worker"
+            git push
+          fi
