@@ -341,6 +341,27 @@ body.light .eptext p{color:#7a6a4a}
 body.light .post{background:linear-gradient(165deg,#fffdf6,#f4ead2)}
 body.light .fld input,body.light .cinput{color:#241a0c;background:#fffdf6}
 
+/* images + reactions */
+.pickedRow{display:flex;gap:calc(var(--u)*8);flex-wrap:wrap;margin-top:calc(var(--u)*10)}
+.pk{position:relative;width:calc(var(--u)*110);height:calc(var(--u)*110)}
+.pk img{width:100%;height:100%;object-fit:cover;border-radius:calc(var(--u)*12)}
+.pkx{position:absolute;top:calc(var(--u)*-6);left:calc(var(--u)*-6);width:calc(var(--u)*34);height:calc(var(--u)*34);border-radius:50%;
+  border:none;background:#c9a227;color:#20180a;font-weight:700;font-size:calc(var(--u)*20)}
+.imgGrid{display:grid;gap:calc(var(--u)*6);margin-top:calc(var(--u)*10);border-radius:calc(var(--u)*16);overflow:hidden}
+.imgGrid.n1{grid-template-columns:1fr}
+.imgGrid.n2{grid-template-columns:1fr 1fr}
+.imgGrid.n3,.imgGrid.n4{grid-template-columns:1fr 1fr}
+.imgGrid img{width:100%;height:calc(var(--u)*230);object-fit:cover}
+.imgGrid.n1 img{height:auto;max-height:calc(var(--u)*620)}
+.pimgBig{width:100%;border-radius:calc(var(--u)*14);margin:calc(var(--u)*8) 0}
+.reactBar{position:fixed;z-index:99;right:50%;transform:translateX(50%);display:flex;gap:calc(var(--u)*10);
+  padding:calc(var(--u)*10) calc(var(--u)*16);border-radius:99px;background:rgba(20,15,9,.97);
+  border:1px solid rgba(201,162,39,.5);box-shadow:0 10px 30px rgba(0,0,0,.6)}
+.reactBar button{font-size:calc(var(--u)*34);background:none;border:none;padding:0 calc(var(--u)*4)}
+.btnGhost.smallBtn{width:auto;padding:calc(var(--u)*10) calc(var(--u)*24);font-size:calc(var(--u)*21);margin:0}
+#vKind{width:100%;padding:calc(var(--u)*14);border-radius:calc(var(--u)*14);font-family:inherit;font-size:calc(var(--u)*22);
+  background:rgba(255,255,255,.05);border:1px solid rgba(201,162,39,.3);color:var(--txt)}
+
 </style>
 </head>
 <body>
@@ -511,9 +532,12 @@ body.light .fld input,body.light .cinput{color:#241a0c;background:#fffdf6}
     </div>
     <div class="card compose">
       <textarea id="postBody" rows="2" placeholder="اكتب حاجة…"></textarea>
-      <div class="row" style="justify-content:flex-end;margin-top:calc(var(--u)*10)">
+      <div class="pickedRow" id="pickedRow"></div>
+      <div class="row" style="justify-content:space-between;margin-top:calc(var(--u)*10)">
+        <button class="btnGhost smallBtn" id="pickImages" type="button">صور</button>
         <button class="btnGold smallBtn" id="btnSendPost">نشر</button>
       </div>
+      <input type="file" id="fileImages" accept="image/jpeg,image/png,image/webp" multiple hidden>
     </div>
     <div id="feedList"></div>
   </main>
@@ -524,6 +548,18 @@ body.light .fld input,body.light .cinput{color:#241a0c;background:#fffdf6}
         <p class="sub" style="margin:0">سلكاوي مصر</p></div>
     </div>
     <div id="meBox"></div>
+  </main>
+
+
+  <main class="content" id="screenPost" hidden>
+    <div class="apphead">
+      <button class="iconbtn" id="postBack" aria-label="رجوع">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#e6cf8f" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div style="text-align:center"><h1 class="title gold" style="font-size:calc(var(--u)*38)">المنشور</h1></div>
+      <div style="width:calc(var(--u)*74)"></div>
+    </div>
+    <div class="card" id="postBodyBox"></div>
   </main>
 
   <nav class="tabs">
@@ -949,9 +985,11 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
         '<div class="row" style="gap:calc(var(--u)*14);margin-top:calc(var(--u)*16)">' +
           '<button class="btnGold" id="goFeed">المجتمع</button>' +
           '<button class="btnGhost" id="doLogout">خروج</button>' +
-        '</div>';
+        '</div>' +
+        '<div class="card" id="verifyCard" style="margin-top:calc(var(--u)*16)"></div>';
       document.getElementById('goFeed').addEventListener('click', function () { showScreen('screenFeed'); loadFeed(); });
       document.getElementById('doLogout').addEventListener('click', function () { setTok(''); renderMe(); });
+      renderVerify();
     });
   }
 
@@ -972,8 +1010,10 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
             '<div class="pmeta">@' + esc(p.handle) + ' · ' + when(p.created_at) + '</div></div></div>' +
           (p.body ? '<div class="pbody">' + esc(p.body) + '</div>' : '') +
           (p.image_url ? '<img class="pimg" src="' + esc(p.image_url) + '" alt="">' : '') +
+          (p.images && p.images.length ? '<div class="imgGrid n' + Math.min(p.images.length, 4) + '">' +
+            p.images.map(function (k) { return '<img src="' + API + '/img/' + k + '" data-post="' + p.id + '" alt="">'; }).join('') + '</div>' : '') +
           '<div class="pacts">' +
-            '<button class="pact like' + (p.liked ? ' on' : '') + '" data-id="' + p.id + '">♥ <span>' + p.likes + '</span></button>' +
+            '<button class="pact like' + (p.liked ? ' on' : '') + '" data-id="' + p.id + '">' + reactIcon(p.mine) + ' <span>' + p.likes + '</span></button>' +
             '<button class="pact cmt" data-id="' + p.id + '"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16a1 1 0 011 1v10a1 1 0 01-1 1H9l-5 4V6a1 1 0 011-1z"/></svg><span>' + p.comments + '</span></button>' +
             '<button class="pact shr" data-id="' + p.id + '"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12l16-8-6 16-3-6z"/></svg><span>' + p.shares + '</span></button>' +
           '</div>' +
@@ -985,6 +1025,9 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
     });
   }
 
+  var RICON = { like: '👍', laugh: '😄', heart: '❤️', deep: '💙' };
+  function reactIcon(kind) { return RICON[kind] || '👍'; }
+
   function bindFeed(box) {
     box.querySelectorAll('.pact.like').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -992,8 +1035,13 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
           if (!r.ok) { toast(r.data.error || 'مشكلة'); return; }
           b.classList.toggle('on', r.data.liked);
           b.querySelector('span').textContent = r.data.likes;
+          if (r.data.mine) b.firstChild.nodeValue = reactIcon(r.data.mine);
         });
       });
+      longPress(b, b.dataset.id);
+    });
+    box.querySelectorAll('.pimg,.imgGrid img').forEach(function (im) {
+      im.addEventListener('click', function () { openPost(im.dataset.post || ''); });
     });
     box.querySelectorAll('.pact.cmt').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -1026,6 +1074,67 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
     });
   }
 
+  function longPress(el, postId) {
+    var t = null;
+    function start(e) {
+      t = setTimeout(function () { showReactions(postId, e); }, 450);
+    }
+    function stop() { if (t) { clearTimeout(t); t = null; } }
+    el.addEventListener('pointerdown', start);
+    el.addEventListener('pointerup', stop);
+    el.addEventListener('pointerleave', stop);
+    el.addEventListener('pointercancel', stop);
+    el.addEventListener('contextmenu', function (e) { e.preventDefault(); showReactions(postId, e); });
+  }
+
+  function showReactions(postId, e) {
+    var old = document.getElementById('reactBar'); if (old) old.remove();
+    var bar = document.createElement('div');
+    bar.id = 'reactBar';
+    bar.className = 'reactBar';
+    bar.innerHTML = ['like', 'laugh', 'heart', 'deep'].map(function (k) {
+      return '<button data-k="' + k + '">' + RICON[k] + '</button>';
+    }).join('');
+    document.body.appendChild(bar);
+    var y = (e && e.clientY ? e.clientY : 300) - 60;
+    bar.style.top = Math.max(60, y) + 'px';
+    bar.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        api('/posts/' + postId + '/react', { method: 'POST', body: { kind: b.dataset.k } }).then(function (r) {
+          bar.remove();
+          if (!r.ok) { toast(r.data.error || 'مشكلة'); return; }
+          var like = document.querySelector('.pact.like[data-id="' + postId + '"]');
+          if (like) {
+            like.classList.add('on');
+            like.firstChild.nodeValue = reactIcon(r.data.mine);
+            like.querySelector('span').textContent = r.data.likes;
+          }
+          toast('تم');
+        });
+      });
+    });
+    setTimeout(function () { if (bar.parentNode) bar.remove(); }, 4000);
+  }
+
+  function openPost(postId) {
+    if (!postId) return;
+    api('/posts/' + postId).then(function (r) {
+      if (!r.ok) { toast('مش قادر أفتح المنشور'); return; }
+      var p = r.data.post;
+      var box = document.getElementById('postBodyBox');
+      box.innerHTML = '<div class="phead"><img class="avatar" src="' + esc(p.photo_url) + '"><div>' +
+        '<div class="pname">' + esc(p.display_name) + (p.verified ? ' <span class="vbadge">✓</span>' : '') + '</div>' +
+        '<div class="pmeta">@' + esc(p.handle) + ' · ' + when(p.created_at) + '</div></div></div>' +
+        (p.body ? '<div class="pbody">' + esc(p.body) + '</div>' : '') +
+        (p.images || []).map(function (k) { return '<img class="pimgBig" src="' + API + '/img/' + k + '" alt="">'; }).join('') +
+        '<div class="pacts"><span class="pact">' + reactIcon(p.mine) + ' ' + p.total_reactions + '</span>' +
+        '<span class="pact">تعليقات ' + p.comments + '</span><span class="pact">مشاركات ' + p.shares + '</span></div>' +
+        '<div class="clist" id="singleComments"></div>';
+      showScreen('screenPost');
+      loadComments(postId, { querySelector: function () { return document.getElementById('singleComments'); } });
+    });
+  }
+
   function loadComments(postId, wrap) {
     api('/posts/' + postId + '/comments').then(function (r) {
       var list = wrap.querySelector('.clist');
@@ -1037,20 +1146,124 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
     });
   }
 
+  var pending = [];   // uploaded image keys for the next post
+
+  function renderPicked() {
+    var box = document.getElementById('pickedRow');
+    if (!box) return;
+    box.innerHTML = pending.map(function (k, i) {
+      return '<div class="pk"><img src="' + API + '/img/' + k + '" alt="">' +
+        '<button class="pkx" data-i="' + i + '">×</button></div>';
+    }).join('');
+    box.querySelectorAll('.pkx').forEach(function (b) {
+      b.addEventListener('click', function () { pending.splice(parseInt(b.dataset.i, 10), 1); renderPicked(); });
+    });
+  }
+
+  function shrink(file, cb) {
+    var img = new Image();
+    var url = URL.createObjectURL(file);
+    img.onload = function () {
+      var max = 1080, w = img.width, h = img.height;
+      if (w > max || h > max) { var k = Math.min(max / w, max / h); w = Math.round(w * k); h = Math.round(h * k); }
+      var c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      var q = 0.75;
+      (function attempt() {
+        c.toBlob(function (blob) {
+          if (!blob) return cb(null);
+          if (blob.size > 300 * 1024 && q > 0.4) { q -= 0.15; return attempt(); }
+          if (blob.size > 300 * 1024) {
+            var c2 = document.createElement('canvas');
+            var k2 = Math.sqrt((300 * 1024) / blob.size) * 0.95;
+            c2.width = Math.max(200, Math.round(w * k2)); c2.height = Math.max(200, Math.round(h * k2));
+            c2.getContext('2d').drawImage(c, 0, 0, c2.width, c2.height);
+            return c2.toBlob(function (b2) { cb(b2); }, 'image/jpeg', 0.6);
+          }
+          cb(blob);
+        }, 'image/jpeg', q);
+      })();
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); cb(null); };
+    img.src = url;
+  }
+
+  function addFiles(files) {
+    var list = Array.prototype.slice.call(files || []).slice(0, 7 - pending.length);
+    if (!list.length) { toast('الحد الأقصى 7 صور'); return; }
+    list.forEach(function (f) {
+      if (['image/jpeg', 'image/png', 'image/webp'].indexOf(f.type) < 0) { toast('نوع مش مدعوم: ' + f.name); return; }
+      toast('بصغّر الصورة…');
+      shrink(f, function (blob) {
+        if (!blob) { toast('مش قادر أقرأ الصورة'); return; }
+        var fr = new FileReader();
+        fr.onload = function () {
+          var b64 = String(fr.result).split(',')[1];
+          api('/media', { method: 'POST', body: { type: 'image/jpeg', data: b64 } }).then(function (r) {
+            if (!r.ok) { toast(r.data.error || 'الرفع فشل'); return; }
+            pending.push(r.data.key); renderPicked();
+          });
+        };
+        fr.readAsDataURL(blob);
+      });
+    });
+  }
+
   function sendPost() {
     var input = document.getElementById('postBody');
     var body = input.value.trim();
-    if (!body) return;
-    api('/posts', { method: 'POST', body: { body: body } }).then(function (r) {
+    if (!body && !pending.length) return;
+    api('/posts', { method: 'POST', body: { body: body, images: pending.slice() } }).then(function (r) {
       if (!r.ok) { toast(r.data.error || 'مشكلة'); return; }
-      input.value = '';
+      input.value = ''; pending = []; renderPicked();
       loadFeed();
     });
   }
 
+  function renderVerify() {
+    var box = document.getElementById('verifyCard');
+    if (!box) return;
+    api('/verify/me').then(function (r) {
+      if (!r.ok) { box.innerHTML = ''; return; }
+      var q = r.data.request;
+      if (r.data.verified) { box.innerHTML = '<p class="small mut">حسابك موثّق <span class="vbadge">✓</span></p>'; return; }
+      if (q && q.status === 'pending') { box.innerHTML = '<p class="small mut">طلب التوثيق قيد المراجعة</p>'; return; }
+      if (q && q.status === 'rejected') {
+        box.innerHTML = '<p class="small mut">طلب التوثيق اترفض' + (q.reason ? ': ' + esc(q.reason) : '') + '</p>' +
+          '<button class="btnGold" id="askVerify">طلب توثيق تاني</button>';
+      } else {
+        box.innerHTML = '<button class="btnGold" id="askVerify">طلب توثيق</button>';
+      }
+      var b = document.getElementById('askVerify');
+      if (b) b.addEventListener('click', function () {
+        box.innerHTML = '<div class="fld"><label>نوع الحساب</label>' +
+          '<select id="vKind"><option value="public">شخصية عامة</option><option value="reciter">قارئ</option>' +
+          '<option value="org">مؤسسة</option><option value="other">غير ذلك</option></select></div>' +
+          '<div class="fld"><label>لينك يثبت طلبك</label><input id="vLink" type="url" placeholder="https://..."></div>' +
+          '<button class="btnGold" id="vSend">إرسال الطلب</button><p class="authErr" id="vErr"></p>';
+        document.getElementById('vSend').addEventListener('click', function () {
+          api('/verify/request', { method: 'POST', body: { kind: document.getElementById('vKind').value, link: document.getElementById('vLink').value.trim() } }).then(function (res) {
+            if (!res.ok) { document.getElementById('vErr').textContent = res.data.error || 'مشكلة'; return; }
+            toast('طلبك اتبعت'); renderVerify();
+          });
+        });
+      });
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
+    var pb = document.getElementById('postBack');
+    if (pb) pb.addEventListener('click', function () { showScreen('screenFeed'); });
     var sp = document.getElementById('btnSendPost');
     if (sp) sp.addEventListener('click', sendPost);
+    var pick = document.getElementById('pickImages');
+    var file = document.getElementById('fileImages');
+    if (pick && file) {
+      pick.addEventListener('click', function () { file.click(); });
+      file.addEventListener('change', function () { addFiles(file.files); file.value = ''; });
+    }
     var fb = document.getElementById('feedRefresh');
     if (fb) fb.addEventListener('click', loadFeed);
     var meTab = document.querySelector('.tab[data-tab="me"]');
