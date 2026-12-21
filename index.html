@@ -562,6 +562,21 @@ body.light .fld input,body.light .cinput{color:#241a0c;background:#fffdf6}
     <div class="card" id="postBodyBox"></div>
   </main>
 
+
+  <main class="content" id="screenDownloads" hidden>
+    <div class="apphead">
+      <button class="iconbtn" id="dlBack" aria-label="رجوع">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#e6cf8f" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div style="text-align:center"><h1 class="title gold" style="font-size:calc(var(--u)*38)">تنزيلاتي</h1>
+        <p class="sub" style="margin:0">Downloads/سلكاوي مصر</p></div>
+      <button class="iconbtn" id="dlRefresh" aria-label="تحديث">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#e6cf8f" stroke-width="2"><path d="M20 12a8 8 0 11-2.3-5.7"/><path d="M20 4v5h-5"/></svg>
+      </button>
+    </div>
+    <div class="card epList" id="dlList"></div>
+  </main>
+
   <nav class="tabs">
     <button class="tab on" data-tab="home"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 11l8-7 8 7v9a1 1 0 01-1 1h-5v-6H10v6H5a1 1 0 01-1-1z"/></svg><span>الرئيسية</span></button>
     <button class="tab" data-tab="quran"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h6a3 3 0 013 3v13a3 3 0 00-3-3H4zM20 4h-6a3 3 0 00-3 3v13a3 3 0 013-3h6z"/></svg><span>القرآن</span></button>
@@ -1274,6 +1289,80 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
     if (meTab) meTab.addEventListener('click', function () { setTimeout(renderMe, 0); });
     renderMe();
   }, 80);
+})();
+
+</script>
+<script>
+(function () {
+  var API = 'https://selkawy-api.mohamedhamda070.workers.dev';
+  function bridge() { return window.AndroidBridge && window.AndroidBridge.saveFile ? window.AndroidBridge : null; }
+  function b64(blob, cb) { var fr = new FileReader(); fr.onload = function () { cb(String(fr.result).split(',')[1]); }; fr.readAsDataURL(blob); }
+
+  function saveUrl(url, name, mime) {
+    toast('بنزّل…');
+    fetch(url).then(function (r) { return r.blob(); }).then(function (blob) {
+      var b = bridge();
+      if (b) {
+        b64(blob, function (data) {
+          var res = b.saveFile(name, mime || 'application/octet-stream', data);
+          if (String(res).indexOf('ok:') === 0) { toast('اتحفظ في Downloads/سلكاوي مصر'); renderDownloads(); }
+          else toast('مش قادر أحفظ: ' + res);
+        });
+      } else {
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = name;
+        document.body.appendChild(a); a.click(); a.remove();
+        toast('بدأ التنزيل');
+      }
+    }).catch(function () { toast('التنزيل فشل'); });
+  }
+
+  function fmt(b) {
+    if (!b) return '0';
+    if (b > 1048576) return (b / 1048576).toFixed(1) + ' ميجا';
+    if (b > 1024) return Math.round(b / 1024) + ' كيلو';
+    return b + ' بايت';
+  }
+
+  function renderDownloads() {
+    var box = document.getElementById('dlList');
+    if (!box) return;
+    var b = bridge();
+    if (!b || !b.listDownloads) {
+      box.innerHTML = '<div class="skeleton">التنزيلات بتتخزن في مساحة التلفون في نسخة الأندرويد. في المتصفح بتنزل عادي في مجلد التنزيلات.</div>';
+      return;
+    }
+    var list = [];
+    try { list = JSON.parse(b.listDownloads() || '[]'); } catch (e) { list = []; }
+    if (!list.length) { box.innerHTML = '<div class="skeleton">مفيش حاجة نزّلتها لسه</div>'; return; }
+    box.innerHTML = list.map(function (f, i) {
+      return '<div class="eprow"><div class="epnum">' + (i + 1) + '</div>' +
+        '<div class="eptext"><h4>' + (f.name || 'ملف') + '</h4><p>' + fmt(f.size) + '</p></div>' +
+        '<div class="epact">' +
+        '<button class="epdl" data-open="' + f.uri + '">فتح</button>' +
+        '<button class="epdl" data-del="' + f.uri + '">مسح</button>' +
+        '</div></div>';
+    }).join('');
+    box.querySelectorAll('[data-open]').forEach(function (el) {
+      el.addEventListener('click', function () { b.openDownload(el.getAttribute('data-open')); });
+    });
+    box.querySelectorAll('[data-del]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        if (b.deleteDownload(el.getAttribute('data-del'))) { toast('اتمسح'); renderDownloads(); }
+        else toast('مش قادر أمسح');
+      });
+    });
+  }
+
+  window.selkawySave = saveUrl;
+  document.addEventListener('DOMContentLoaded', function () {
+    var back = document.getElementById('dlBack');
+    if (back) back.addEventListener('click', function () { showScreen('screenHome'); });
+    var rf = document.getElementById('dlRefresh');
+    if (rf) rf.addEventListener('click', renderDownloads);
+    renderDownloads();
+  });
+  setTimeout(function () { renderDownloads(); }, 100);
 })();
 
 </script>
