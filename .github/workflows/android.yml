@@ -55,12 +55,25 @@ jobs:
                   applicationId = "com.selkawy.app"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 1
-                  versionName = "1.0.0"
+                  versionCode = 3
+                  versionName = "1.0.2"
+              }
+
+              signingConfigs {
+                  create("fixed") {
+                      storeFile = file("selkawy.jks")
+                      storePassword = "Selkawy2026Key"
+                      keyAlias = "selkawy"
+                      keyPassword = "Selkawy2026Key"
+                  }
               }
 
               buildTypes {
-                  release {
+                  getByName("debug") {
+                      signingConfig = signingConfigs.getByName("fixed")
+                  }
+                  getByName("release") {
+                      signingConfig = signingConfigs.getByName("fixed")
                       isMinifyEnabled = false
                   }
               }
@@ -449,6 +462,11 @@ jobs:
           cp adhan.mp3 app/src/main/res/raw/adhan.mp3
           printf 'org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=false\nandroid.nonTransitiveRClass=true\n' > gradle.properties
 
+      - name: Decode signing key
+        run: |
+          echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > app/selkawy.jks
+          ls -la app/selkawy.jks
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -458,7 +476,7 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build debug APK
+      - name: Build APK
         run: gradle :app:assembleDebug --no-daemon --stacktrace
 
       - name: Collect APK
