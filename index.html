@@ -899,6 +899,19 @@ function playStory(url, title){
   playerBar.hidden = false;
   storyAudio.play().catch(function(){ toast('مش قادر يشغّل الصوت دلوقتي'); });
 }
+function playQueue(files, title){
+  var i = 0;
+  function nextPart(){
+    if (i >= files.length) return;
+    var f = files[i];
+    playStory(f, title + ' — جزء ' + (i+1) + ' من ' + files.length);
+    i++;
+  }
+  storyAudio.addEventListener('ended', function onEnd(){
+    if (i < files.length) { nextPart(); } else { storyAudio.removeEventListener('ended', onEnd); }
+  });
+  nextPart();
+}
 function togglePlay(){ if (storyAudio.paused) { storyAudio.play(); } else { storyAudio.pause(); } }
 storyAudio.addEventListener('play', function(){ playerBtn.classList.add('on'); });
 storyAudio.addEventListener('pause', function(){ playerBtn.classList.remove('on'); savePos(); });
@@ -1052,21 +1065,28 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
       var pp = document.getElementById('playerPhoto');
       if (pp && r.img) pp.src = r.img;
       var ANANI = [
-        ['سورة البقرة كاملة — المصحف المرتل', '1:55:32', 'TbO-Y6Godyg'],
-        ['من مسقط رأسه سلكا، المنصورة (2025)', '4:03', 'msOCXfVKd0A'],
+        ['سورة البقرة كاملة — المصحف المرتل', '1:55:32', 'TbO-Y6Godyg', ['tanani-baqarah-1.mp3','tanani-baqarah-2.mp3','tanani-baqarah-3.mp3']],
+        ['من مسقط رأسه سلكا، المنصورة (2025)', '4:02', 'msOCXfVKd0A', 'tanani-selka-2025-04-20.mp3'],
         ['عزاء جده بسلكا، المنصورة (26-5-2025)', '41:06', 'XLqhgAwlCbc'],
         ['ربع العشاء — سلكا، المنصورة (4-4-2025)', '48:37', 'xH55liPWaIA'],
         ['ربع الختام — سلكا، المنصورة (4-4-2025)', '21:34', 'pDOML3Vdqmo'],
         ['ربع العصر — سلكا، المنصورة (4-4-2025)', '50:12', 'XbgXAEAh0uM'],
         ['سورة الفرقان — تلاوة العشاء بسلكا', '38:18', 'xH02cNrKwAw'],
         ['ما تيسر من سورة يوسف', '10:48', 'yOMUDclt3QQ'],
-        ['أواخر سورة سبأ', '1:46', 'z8Ed-0q_QXQ'],
+        ['أواخر سورة سبأ', '1:45', 'z8Ed-0q_QXQ', 'tanani-saba.mp3'],
         ['أواخر سورة يس', '1:55', 'UKCubFcG9Xo'],
         ['سورة الأنبياء — وذا النون', '1:42', 'OHFSoFiHjCY'],
         ['سورة الزمر — قل يا عبادي', '3:14', 'bwDjSwAsBsY']
       ];
-      box().innerHTML = '<div class="ytnote">تلاواته على يوتيوب — بتفتح على يوتيوب دلوقتي، والملفات الصوتية هتنزل هنا أول ما تتوفر.</div>' +
+      box().innerHTML = '<div class="ytnote">اللي عليه ▶ بيشتغل جوه التطبيق بصوته، والباقي على يوتيوب لحد ما تنزل ملفاته.</div>' +
         ANANI.map(function (v) {
+          if (v[3]) {
+            return '<button class="srcrow mp3row" data-file="' + (Array.isArray(v[3]) ? v[3].join('|') : v[3]) + '" data-vt="' + v[0] + '">' +
+              '<div><div class="srctitle">' + v[0] + '</div>' +
+              '<div class="srcmeta">' + v[1] + ' · صوت داخل التطبيق' + (Array.isArray(v[3]) ? ' · ' + v[3].length + ' أجزاء' : '') + '</div></div>' +
+              '<div class="srcplay" style="width:calc(var(--u)*56);height:calc(var(--u)*56)">' +
+              '<svg viewBox="0 0 24 24" fill="#2a1f08"><path d="M8 5v14l11-7z"/></svg></div></button>';
+          }
           return '<button class="srcrow ytrow" data-vid="' + v[2] + '" data-vt="' + v[0] + '">' +
             '<div><div class="srctitle">' + v[0] + '</div>' +
             '<div class="srcmeta">' + v[1] + ' · يوتيوب</div></div>' +
@@ -1076,6 +1096,14 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
       Array.prototype.forEach.call(box().querySelectorAll('.ytrow'), function (b) {
         b.addEventListener('click', function () {
           if (window.openYt) window.openYt(b.getAttribute('data-vid'), b.getAttribute('data-vt'));
+        });
+      });
+      Array.prototype.forEach.call(box().querySelectorAll('.mp3row'), function (b) {
+        b.addEventListener('click', function () {
+          var f = (b.getAttribute('data-file') || '').split('|');
+          var t = b.getAttribute('data-vt') || '';
+          if (f.length > 1) { playQueue(f, t + ' — الشيخ طارق العناني'); }
+          else { playStory(f[0], t + ' — الشيخ طارق العناني'); }
         });
       });
       return;
