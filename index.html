@@ -591,14 +591,14 @@ window.SHEIKH_PHOTO='data:image/webp;base64,UklGRvqGAABXRUJQVlA4WAoAAAAQAAAAHwMA
 
 /* ================= stories ================= */
 var STORIES = [
-  {id:'anbiya', title:'قصص الأنبياء', sub:'بصوت مصري هادئ · من آدم إلى محمد ﷺ', eps:30, mins:45, sizeMB:420, cover:'linear-gradient(160deg,#3a2a12,#0d0906)', letter:'أ', done:0.32},
-  {id:'amr', title:'عمرو بن العاص', sub:'سيرة الصحابي فاتح مصر', eps:12, mins:50, sizeMB:240, cover:'linear-gradient(160deg,#123a2e,#0a0d0b)', letter:'ع', done:1},
-  {id:'sharawy', title:'تفسير الشعراوي', sub:'خواطر حول القرآن الكريم', eps:1050, mins:30, sizeMB:7500, cover:'linear-gradient(160deg,#2b1a3a,#0b070d)', letter:'ش', done:0, locked:true},
-  {id:'elm', title:'العلم والإيمان', sub:'د. مصطفى محمود', eps:400, mins:25, sizeMB:2100, cover:'linear-gradient(160deg,#1a2b3a,#07090d)', letter:'ع', done:0, locked:true}
+  {id:'anbiya', title:'قصص الأنبياء', sub:'بصوت مصري هادئ · من آدم إلى محمد ﷺ', eps:1, mins:11, sizeMB:2.4, cover:'linear-gradient(160deg,#3a2a12,#0d0906)', letter:'أ', done:0},
+  {id:'amr', title:'عمرو بن العاص', sub:'سيرة الصحابي فاتح مصر', eps:0, mins:0, sizeMB:0, cover:'linear-gradient(160deg,#123a2e,#0a0d0b)', letter:'ع', done:0},
+  {id:'sharawy', title:'تفسير الشعراوي', sub:'خواطر حول القرآن الكريم', eps:0, mins:0, sizeMB:0, cover:'linear-gradient(160deg,#2b1a3a,#0b070d)', letter:'ش', done:0, locked:true},
+  {id:'elm', title:'العلم والإيمان', sub:'د. مصطفى محمود', eps:0, mins:0, sizeMB:0, cover:'linear-gradient(160deg,#1a2b3a,#07090d)', letter:'ع', done:0, locked:true}
 ];
 var EPISODES = {
-  anbiya:[['الحلقة 1 — آدم عليه السلام','11:01',1,'https://mohamedhamda070-cell.github.io/selkawy_app/ep01.opus'],['الحلقة 2 — آدم وحواء ونزولهما','45:02',1],['الحلقة 3 — قابيل وهابيل','43:30',1],['الحلقة 4 — نوح عليه السلام والطوفان','46:20',1],['الحلقة 5 — نوح: السفينة والنجاة','44:55',0],['الحلقة 6 — هود عليه السلام','45:10',0],['الحلقة 7 — صالح والناقة','43:48',0],['الحلقة 8 — إبراهيم عليه السلام','46:05',0]],
-  amr:[['الحلقة 1 — مولد عمرو ونشأته','49:10',1],['الحلقة 2 — عمرو قبل الإسلام','50:22',1],['الحلقة 3 — إسلامه وهجرته','48:40',1],['الحلقة 4 — في فتح مكة','47:55',1],['الحلقة 5 — عمرو في عهد الصديق','50:30',1],['الحلقة 6 — فتح مصر: الطريق إلى الفرما','51:12',1],['الحلقة 7 — معركة عين شمس','49:35',1],['الحلقة 8 — بناء الفسطاط','48:20',1]],
+  anbiya:[['الحلقة 1 — آدم عليه السلام','11:01',1,'https://mohamedhamda070-cell.github.io/selkawy_app/ep01.opus']],
+  amr:[],
   sharawy:[['الحلقة 1 — سورة الفاتحة: مقدمة','29:40',0],['الحلقة 2 — الفاتحة: الحمد لله','30:15',0],['الحلقة 3 — الفاتحة: إياك نعبد','28:50',0],['الحلقة 4 — البقرة: بداية السورة','31:05',0],['الحلقة 5 — البقرة: المثل والهداية','30:20',0],['الحلقة 6 — البقرة: بني إسرائيل','29:55',0],['الحلقة 7 — البقرة: البقرة والذبح','30:40',0],['الحلقة 8 — البقرة: آية الكرسي','31:10',0]],
   elm:[['الحلقة 1 — العلم والإيمان: المقدمة','24:30',1],['الحلقة 2 — الكون والإنسان','25:12',1],['الحلقة 3 — من أسرار الخلق','24:58',0],['الحلقة 4 — القرآن والعلوم','25:40',0],['الحلقة 5 — رحلة في الكون','24:20',0],['الحلقة 6 — العقل والقلب','25:05',0],['الحلقة 7 — أسرار النفس','24:44',0],['الحلقة 8 — الإيمان والعلم','25:18',0]]
 };
@@ -614,12 +614,14 @@ function renderStories(){
   box.innerHTML = STORIES.map(function(s){
     var pct = Math.round((s.done||0)*100);
     var badge = s.locked ? '<span class="serbadge soon">قريبًا</span>'
+      : (s.eps === 0 ? '<span class="serbadge soon">جاري الإنتاج</span>'
       : (s.done >= 1 ? '<span class="serbadge done">محمّلة ✓</span>'
-      : (s.done > 0 ? '<span class="serbadge">'+pct+'%</span>' : '<span class="serbadge">تحميل</span>'));
+      : (s.done > 0 ? '<span class="serbadge">'+pct+'%</span>' : '<span class="serbadge">تحميل</span>')));
     return '<div class="sercard'+(s.id===curSeries?' on':'')+(s.locked?' locked':'')+'" data-ser="'+s.id+'">'+
       '<div class="sercover" style="background:'+s.cover+'">'+s.letter+'</div>'+
       '<div class="serinfo"><h3 class="gold">'+s.title+'</h3>'+
-      '<p>'+s.sub+' · '+s.eps+' حلقة · '+fmtSize(s.sizeMB)+'</p>'+
+      '<p>'+s.sub+' · '+(s.locked ? 'لسه مش متاحة' : (s.eps === 0 ? 'جاري الإنتاج' : (s.eps === 1 ? 'حلقة واحدة متاحة' : s.eps+' حلقة'))) +
+        (s.sizeMB > 0 ? ' · '+fmtSize(s.sizeMB) : '')+'</p>'+
       (s.done>0 && s.done<1 ? '<div class="serprog"><i style="width:'+pct+'%"></i></div>' : '')+
       '</div>'+badge+'</div>';
   }).join('');
@@ -634,6 +636,12 @@ function renderStories(){
     list.innerHTML = '<div class="soonBox"><div class="soonIcon">🔒</div><h4>قريبًا</h4>'+
       '<p>السلسلة دي هتتاح قريبًا على التطبيق.</p></div>';
     document.getElementById('btnDlSeriesTxt').textContent = 'قريبًا';
+    return;
+  }
+  if (!(EPISODES[s.id]||[]).length) {
+    list.innerHTML = '<div class="soonBox"><div class="soonIcon">🎙</div><h4>جاري الإنتاج</h4>'+
+      '<p>الحلقات هتنزل هنا أول ما تخلص.</p></div>';
+    document.getElementById('btnDlSeriesTxt').textContent = 'جاري الإنتاج';
     return;
   }
   list.innerHTML = (EPISODES[s.id]||[]).map(function(e,i){
