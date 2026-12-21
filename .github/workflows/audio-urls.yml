@@ -1,0 +1,25 @@
+name: Point baqarah audio at worker
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rewrite audio URLs in index.html
+        run: |
+          git config user.email "actions@users.noreply.github.com"
+          git config user.name "github-actions"
+          sed -i "s|'tanani-baqarah-1.mp3'|'https://selkawy-api.mohamedhamda070.workers.dev/audio/tanani-baqarah-1.mp3'|g; s|'tanani-baqarah-2.mp3'|'https://selkawy-api.mohamedhamda070.workers.dev/audio/tanani-baqarah-2.mp3'|g; s|'tanani-baqarah-3.mp3'|'https://selkawy-api.mohamedhamda070.workers.dev/audio/tanani-baqarah-3.mp3'|g" index.html
+          if git diff --quiet; then
+            echo "no change"
+          else
+            git commit -am "baqarah audio from worker"
+            git push
+          fi
