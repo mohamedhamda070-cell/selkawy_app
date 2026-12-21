@@ -6,8 +6,7 @@
 <meta name="theme-color" content="#0b0805">
 <title>السلكاوي</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="assets/icon-192.png">
 <style>
 :root{
   --u: calc(min(100vw, 480px) / 1080);
@@ -384,6 +383,17 @@ body.light .fld input,body.light .cinput{color:#241a0c;background:#fffdf6}
 .pbCtl button{background:transparent;border:1px solid rgba(201,162,39,.4);border-radius:99px;color:#e6cf8f;
   font-family:inherit;font-size:calc(var(--u)*19);padding:calc(var(--u)*6) calc(var(--u)*14)}
 
+/* ---- admin panel ---- */
+.adminTabs{display:flex;gap:calc(var(--u)*8);margin-bottom:calc(var(--u)*16);overflow-x:auto;padding-bottom:calc(var(--u)*4)}
+.adminTabs .atab{flex:0 0 auto;padding:calc(var(--u)*10) calc(var(--u)*16);font-size:calc(var(--u)*19);border-radius:calc(var(--u)*12)}
+.adminCard{margin-bottom:calc(var(--u)*12)}
+.btnGhost.sm,.btnGold.sm{padding:calc(var(--u)*9) calc(var(--u)*14);font-size:calc(var(--u)*18);width:auto;flex:0 0 auto}
+.chk{display:flex;align-items:center;gap:calc(var(--u)*10);font-size:calc(var(--u)*19);color:#cfc3a6;margin:calc(var(--u)*6) 0 calc(var(--u)*14)}
+.chk input{width:calc(var(--u)*22);height:calc(var(--u)*22);accent-color:#c9a227}
+#adminPane select,#adminPane input{width:100%;padding:calc(var(--u)*13) calc(var(--u)*14);border-radius:calc(var(--u)*12);
+  background:rgba(255,255,255,.04);border:1px solid rgba(230,207,143,.28);color:#f3ecdc;font-family:inherit;font-size:calc(var(--u)*20)}
+#adminPane select option{background:#141310;color:#f3ecdc}
+
 </style>
 </head>
 <body>
@@ -611,7 +621,19 @@ body.light .fld input,body.light .cinput{color:#241a0c;background:#fffdf6}
     <div class="card" id="radioList" style="margin:0 calc(var(--u)*22)"></div>
   </main>
 
-  <nav class="tabs">
+  
+  <main class="content" id="screenAdmin" hidden>
+    <div class="apphead">
+      <button class="iconbtn" id="admBack" aria-label="رجوع">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#e6cf8f" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div style="text-align:center"><h1 class="title gold" style="font-size:calc(var(--u)*38)">لوحة التحكم</h1></div>
+      <div style="width:calc(var(--u)*74)"></div>
+    </div>
+    <div id="adminBody"></div>
+  </main>
+
+<nav class="tabs">
     <button class="tab on" data-tab="home"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 11l8-7 8 7v9a1 1 0 01-1 1h-5v-6H10v6H5a1 1 0 01-1-1z"/></svg><span>الرئيسية</span></button>
     <button class="tab" data-tab="quran"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h6a3 3 0 013 3v13a3 3 0 00-3-3H4zM20 4h-6a3 3 0 00-3 3v13a3 3 0 013-3h6z"/></svg><span>القرآن</span></button>
     <button class="tab" data-tab="stories"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a4 4 0 100 8 4 4 0 000-8zM6 21v-1.5C6 16.6 8.7 15 12 15s6 1.6 6 4.5V21z"/></svg><span>قصص</span></button>
@@ -641,7 +663,7 @@ body.light .fld input,body.light .cinput{color:#241a0c;background:#fffdf6}
   <audio id="storyAudio" preload="none"></audio>
   <div class="toast" id="toast"></div>
 </div>
-<audio id="adhan" src="adhan.mp3" preload="none"></audio>
+<audio id="adhan" src="assets/adhan.mp3" preload="none"></audio>
 <script>
 // حساب مواقيت الصلاة (طريقة الهيئة المصرية العامة للمساحة)
 // فجر 19.5° — عشاء 17.5° — العصر: الجمهور (الشافعي)
@@ -1076,9 +1098,12 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
           '<button class="btnGold" id="goFeed">المجتمع</button>' +
           '<button class="btnGhost" id="doLogout">خروج</button>' +
         '</div>' +
+        (u.is_admin ? '<button class="btnGold" id="goAdmin" style="margin-top:calc(var(--u)*12)">لوحة التحكم</button>' : '') +
         '<div class="card" id="verifyCard" style="margin-top:calc(var(--u)*16)"></div>';
       document.getElementById('goFeed').addEventListener('click', function () { showScreen('screenFeed'); loadFeed(); });
       document.getElementById('doLogout').addEventListener('click', function () { setTok(''); renderMe(); });
+      var ga = document.getElementById('goAdmin');
+      if (ga) ga.addEventListener('click', function () { if (window.selkawyAdmin) window.selkawyAdmin.open(); });
       renderVerify();
     });
   }
@@ -1492,6 +1517,250 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
 </script>
 <script>
 (function () {
+  var api = window.selkawyApi;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+  function el(id) { return document.getElementById(id); }
+  var tab = 'verify';
+
+  function openAdmin() {
+    showScreen('screenAdmin');
+    renderAdmin();
+  }
+
+  function renderAdmin() {
+    var box = el('adminBody');
+    if (!box) return;
+    box.innerHTML =
+      '<div class="adminTabs">' +
+        '<button class="atab' + (tab === 'verify' ? ' on' : '') + '" data-at="verify">التوثيق</button>' +
+        '<button class="atab' + (tab === 'users' ? ' on' : '') + '" data-at="users">المستخدمين</button>' +
+        '<button class="atab' + (tab === 'ann' ? ' on' : '') + '" data-at="ann">إعلانات</button>' +
+        '<button class="atab' + (tab === 'content' ? ' on' : '') + '" data-at="content">المحتوى</button>' +
+      '</div>' +
+      '<div id="adminPane"><div class="skeleton">بيحمّل…</div></div>';
+    box.querySelectorAll('.atab').forEach(function (b) {
+      b.addEventListener('click', function () { tab = b.dataset.at; renderAdmin(); });
+    });
+    if (tab === 'verify') loadVerify();
+    else if (tab === 'users') loadUsers('');
+    else if (tab === 'ann') loadAnn();
+    else loadContent();
+  }
+
+  // ---------- طلبات التوثيق ----------
+  function loadVerify() {
+    var pane = el('adminPane');
+    api('/admin/verify').then(function (r) {
+      if (!r.ok) { pane.innerHTML = '<div class="card">' + esc(r.data.error || 'مشكلة') + '</div>'; return; }
+      var list = r.data.requests || [];
+      if (!list.length) { pane.innerHTML = '<div class="card small mut">مفيش طلبات توثيق جديدة.</div>'; return; }
+      pane.innerHTML = list.map(function (v) {
+        return '<div class="card adminCard" data-vid="' + esc(v.id) + '">' +
+          '<div class="row" style="gap:calc(var(--u)*12);align-items:center">' +
+            '<img class="avatar" src="' + esc(v.photo_url) + '" alt="">' +
+            '<div><div class="pname">' + esc(v.display_name) + '</div>' +
+            '<div class="pmeta">@' + esc(v.handle) + ' · ' + esc(v.kind) + '</div></div></div>' +
+          (v.note ? '<p class="small" style="margin:calc(var(--u)*10) 0 0">' + esc(v.note) + '</p>' : '') +
+          (v.link ? '<p class="small mut" style="word-break:break-all;margin:calc(var(--u)*6) 0 0">' + esc(v.link) + '</p>' : '') +
+          '<div class="row" style="gap:calc(var(--u)*10);margin-top:calc(var(--u)*12)">' +
+            '<button class="btnGold" data-act="approve">موافقة ✓</button>' +
+            '<button class="btnGhost" data-act="reject">رفض</button>' +
+          '</div></div>';
+      }).join('');
+      pane.querySelectorAll('.adminCard').forEach(function (c) {
+        c.querySelectorAll('button[data-act]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var act = b.dataset.act;
+            var body = { action: act };
+            if (act === 'reject') body.reason = 'مش مطابق لشروط التوثيق';
+            api('/admin/verify/' + c.dataset.vid, { method: 'POST', body: body }).then(function (res) {
+              if (!res.ok) { toast(res.data.error || 'مشكلة'); return; }
+              toast(act === 'approve' ? 'اتوثّق ✓' : 'اترفض');
+              loadVerify();
+            });
+          });
+        });
+      });
+    });
+  }
+
+  // ---------- المستخدمين ----------
+  function loadUsers(q) {
+    var pane = el('adminPane');
+    pane.innerHTML = '<div class="fld"><input id="auSearch" placeholder="ابحث بالاسم أو @المستخدم" value="' + esc(q) + '"></div><div id="auList"><div class="skeleton">بيحمّل…</div></div>';
+    var inp = el('auSearch');
+    var t = null;
+    inp.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { usersList(inp.value.trim()); }, 400); });
+    usersList(q);
+  }
+
+  function usersList(q) {
+    var box = el('auList');
+    if (!box) return;
+    api('/admin/users?q=' + encodeURIComponent(q || '')).then(function (r) {
+      if (!r.ok) { box.innerHTML = '<div class="card">' + esc(r.data.error || 'مشكلة') + '</div>'; return; }
+      var us = r.data.users || [];
+      box.innerHTML = us.map(function (u) {
+        return '<div class="card adminCard" data-uid="' + esc(u.id) + '">' +
+          '<div class="row" style="gap:calc(var(--u)*12);align-items:center">' +
+            '<img class="avatar" src="' + esc(u.photo_url) + '" alt="">' +
+            '<div style="flex:1"><div class="pname">' + esc(u.display_name) + (u.verified ? ' <span class="vbadge">✓</span>' : '') + (u.banned ? ' <span class="pbadge">محظور</span>' : '') + '</div>' +
+            '<div class="pmeta">@' + esc(u.handle) + (u.badge ? ' · ' + esc(u.badge) : '') + '</div></div></div>' +
+          '<div class="row" style="gap:calc(var(--u)*8);margin-top:calc(var(--u)*10);flex-wrap:wrap">' +
+            '<button class="btnGhost sm" data-u="verify">' + (u.verified ? 'إلغاء التوثيق' : 'توثيق') + '</button>' +
+            '<button class="btnGhost sm" data-u="badge">شارة</button>' +
+            '<button class="btnGhost sm" data-u="ban">' + (u.banned ? 'فك الحظر' : 'حظر') + '</button>' +
+          '</div></div>';
+      }).join('') || '<div class="card small mut">مفيش نتايج.</div>';
+      box.querySelectorAll('.adminCard').forEach(function (c) {
+        var uid = c.dataset.uid;
+        c.querySelectorAll('button[data-u]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var k = b.dataset.u;
+            if (k === 'verify') {
+              var nowV = b.textContent.indexOf('إلغاء') === 0;
+              api('/admin/user/' + uid, { method: 'POST', body: { verified: !nowV } }).then(function (res) {
+                toast(res.ok ? 'اتحفظ' : (res.data.error || 'مشكلة')); usersList(q);
+              });
+            } else if (k === 'ban') {
+              var nowB = b.textContent.indexOf('فك') === 0;
+              api('/admin/user/' + uid, { method: 'POST', body: { banned: !nowB } }).then(function (res) {
+                toast(res.ok ? 'اتحفظ' : (res.data.error || 'مشكلة')); usersList(q);
+              });
+            } else {
+              var v = prompt('اسم الشارة (سيبه فاضي عشان تشيلها):');
+              if (v === null) return;
+              api('/admin/badge', { method: 'POST', body: { user_id: uid, badge: v.trim() } }).then(function (res) {
+                toast(res.ok ? 'اتحفظت الشارة' : (res.data.error || 'مشكلة')); usersList(q);
+              });
+            }
+          });
+        });
+      });
+    });
+  }
+
+  // ---------- الإعلانات ----------
+  function loadAnn() {
+    var pane = el('adminPane');
+    pane.innerHTML =
+      '<div class="card">' +
+        '<div class="fld"><label>عنوان الإعلان</label><input id="anTitle" placeholder="مثال: نتيجة المسابقة"></div>' +
+        '<div class="fld"><label>النص</label><input id="anBody" placeholder="تفاصيل الإعلان"></div>' +
+        '<label class="chk"><input type="checkbox" id="anKind"> إعلان مسابقة</label>' +
+        '<button class="btnGold" id="anGo">نشر الإعلان</button>' +
+      '</div><div id="anList"><div class="skeleton">بيحمّل…</div></div>';
+    el('anGo').addEventListener('click', function () {
+      var title = el('anTitle').value.trim();
+      if (!title) { toast('العنوان مطلوب'); return; }
+      api('/admin/announce', { method: 'POST', body: { title: title, body: el('anBody').value.trim(), kind: el('anKind').checked ? 'contest' : 'notice' } }).then(function (r) {
+        if (!r.ok) { toast(r.data.error || 'مشكلة'); return; }
+        toast('اتنشر ✓'); loadAnn();
+      });
+    });
+    api('/admin/content').then(function (r) {
+      var box = el('anList');
+      if (!box) return;
+      if (!r.ok) { box.innerHTML = '<div class="card">' + esc(r.data.error || 'مشكلة') + '</div>'; return; }
+      var anns = r.data.announcements || [];
+      box.innerHTML = anns.map(function (a) {
+        return '<div class="card adminCard" data-aid="' + esc(a.id) + '">' +
+          '<div class="pname">' + esc(a.title) + (a.kind === 'contest' ? ' <span class="pbadge">مسابقة</span>' : '') + (a.active ? '' : ' <span class="pbadge">موقوف</span>') + '</div>' +
+          (a.body ? '<p class="small mut" style="margin:calc(var(--u)*6) 0 0">' + esc(a.body) + '</p>' : '') +
+          '<button class="btnGhost sm" style="margin-top:calc(var(--u)*10)" data-act="toggle">' + (a.active ? 'إيقاف' : 'تشغيل') + '</button></div>';
+      }).join('') || '<div class="card small mut">مفيش إعلانات.</div>';
+      box.querySelectorAll('.adminCard').forEach(function (c) {
+        var b = c.querySelector('button[data-act]');
+        if (!b) return;
+        b.addEventListener('click', function () {
+          var active = b.textContent.indexOf('إيقاف') === 0;
+          api('/admin/announce/' + c.dataset.aid, { method: 'POST', body: { active: !active } }).then(function (res) {
+            toast(res.ok ? 'اتحفظ' : (res.data.error || 'مشكلة')); loadAnn();
+          });
+        });
+      });
+    });
+  }
+
+  // ---------- المحتوى ----------
+  function loadContent() {
+    var pane = el('adminPane');
+    pane.innerHTML =
+      '<div class="card">' +
+        '<div class="pname" style="margin-bottom:calc(var(--u)*8)">سلسلة جديدة</div>' +
+        '<div class="fld"><input id="csTitle" placeholder="اسم السلسلة"></div>' +
+        '<div class="fld"><input id="csNarr" placeholder="الراوي / المنشد"></div>' +
+        '<div class="fld"><input id="csImg" placeholder="لينك صورة السلسلة (اختياري)" dir="ltr"></div>' +
+        '<label class="chk"><input type="checkbox" id="csLock"> مقفولة «قريبًا»</label>' +
+        '<button class="btnGold" id="csGo">إضافة السلسلة</button>' +
+      '</div>' +
+      '<div class="card">' +
+        '<div class="pname" style="margin-bottom:calc(var(--u)*8)">حلقة جديدة</div>' +
+        '<div class="fld"><select id="ceSer"></select></div>' +
+        '<div class="fld"><input id="ceTitle" placeholder="عنوان الحلقة"></div>' +
+        '<div class="fld"><input id="ceAudio" placeholder="لينك الصوت mp3" dir="ltr"></div>' +
+        '<button class="btnGold" id="ceGo">إضافة الحلقة</button>' +
+      '</div>' +
+      '<div id="csList"><div class="skeleton">بيحمّل…</div></div>';
+    el('csGo').addEventListener('click', function () {
+      var t = el('csTitle').value.trim();
+      if (!t) { toast('اسم السلسلة مطلوب'); return; }
+      api('/admin/series', { method: 'POST', body: { title: t, narrator: el('csNarr').value.trim(), image_url: el('csImg').value.trim(), locked: el('csLock').checked } }).then(function (r) {
+        if (!r.ok) { toast(r.data.error || 'مشكلة'); return; }
+        toast('اتضافت ✓'); loadContent();
+      });
+    });
+    el('ceGo').addEventListener('click', function () {
+      var s = el('ceSer').value, t = el('ceTitle').value.trim();
+      if (!s) { toast('مفيش سلاسل لسه'); return; }
+      if (!t) { toast('عنوان الحلقة مطلوب'); return; }
+      api('/admin/episode', { method: 'POST', body: { series_id: s, title: t, audio_url: el('ceAudio').value.trim() } }).then(function (r) {
+        if (!r.ok) { toast(r.data.error || 'مشكلة'); return; }
+        toast('اتضافت الحلقة ✓'); loadContent();
+      });
+    });
+    api('/admin/content').then(function (r) {
+      var box = el('csList');
+      if (!box) return;
+      if (!r.ok) { box.innerHTML = '<div class="card">' + esc(r.data.error || 'مشكلة') + '</div>'; return; }
+      var ser = r.data.series || [], eps = r.data.episodes || [];
+      var sel = el('ceSer');
+      if (sel) sel.innerHTML = ser.map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(s.title) + '</option>'; }).join('') || '<option value="">—</option>';
+      box.innerHTML = ser.map(function (s) {
+        var mine = eps.filter(function (e) { return e.series_id === s.id; });
+        return '<div class="card adminCard" data-sid="' + esc(s.id) + '">' +
+          '<div class="row" style="gap:calc(var(--u)*12);align-items:center">' +
+            (s.image_url ? '<img class="avatar" src="' + esc(s.image_url) + '" alt="">' : '') +
+            '<div style="flex:1"><div class="pname">' + esc(s.title) + (s.locked ? ' <span class="pbadge">قريبًا</span>' : '') + '</div>' +
+            '<div class="pmeta">' + (s.narrator ? esc(s.narrator) + ' · ' : '') + mine.length + ' حلقة</div></div></div>' +
+          '<button class="btnGhost sm" style="margin-top:calc(var(--u)*10)" data-act="lock">' + (s.locked ? 'فتح السلسلة' : 'قفل «قريبًا»') + '</button>' +
+          (mine.length ? '<div style="margin-top:calc(var(--u)*10)">' + mine.map(function (e) {
+            return '<div class="small mut" style="padding:calc(var(--u)*4) 0;border-bottom:1px solid rgba(230,207,143,.12)">• ' + esc(e.title) + (e.audio_url ? '' : ' (بدون صوت)') + '</div>';
+          }).join('') + '</div>' : '') +
+        '</div>';
+      }).join('') || '<div class="card small mut">مفيش سلاسل في الداتابيز لسه.</div>';
+      box.querySelectorAll('.adminCard').forEach(function (c) {
+        var b = c.querySelector('button[data-act="lock"]');
+        if (!b) return;
+        b.addEventListener('click', function () {
+          var lock = b.textContent.indexOf('قفل') === 0;
+          api('/admin/series/' + c.dataset.sid, { method: 'POST', body: { locked: lock } }).then(function (res) {
+            toast(res.ok ? 'اتحفظ' : (res.data.error || 'مشكلة')); loadContent();
+          });
+        });
+      });
+    });
+  }
+
+  var backBtn = document.getElementById('admBack');
+  if (backBtn) backBtn.addEventListener('click', function () { showScreen('screenMe'); });
+
+  window.selkawyAdmin = { open: openAdmin };
+})();
+
+</script>
+<script>
+(function () {
   const P = window.PrayerTimes;
   const CAIRO = { lat: 30.0444, lng: 31.2357, label: 'القاهرة، مصر' };
   let place = Object.assign({}, CAIRO, { fallback: true });
@@ -1659,11 +1928,12 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
 
   // ---------- شاشة القرآن ----------
   function showScreen(id) {
-    ['screenHome', 'screenQuran', 'screenPlayer'].forEach(function (x) {
-      const el = document.getElementById(x);
-      if (el) el.hidden = (x !== id);
+    document.querySelectorAll('main.content').forEach(function (el) {
+      el.hidden = (el.id !== id);
     });
+    window.scrollTo(0, 0);
   }
+  window.showScreen = showScreen;
 
   function fmtDur(sec) {
     const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
