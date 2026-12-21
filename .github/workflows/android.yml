@@ -88,6 +88,9 @@ jobs:
                   resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
               }
           }
+          dependencies {
+              implementation("androidx.webkit:webkit:1.11.0")
+          }
           EOF_APP
           cat > app/src/main/AndroidManifest.xml <<'EOF_MANIFEST'
           <?xml version="1.0" encoding="utf-8"?>
@@ -161,9 +164,14 @@ jobs:
           import android.os.PowerManager
           import android.provider.Settings
           import android.webkit.JavascriptInterface
+          import android.webkit.WebChromeClient
+          import android.webkit.WebResourceRequest
+          import android.webkit.WebResourceResponse
           import android.webkit.WebView
           import android.webkit.WebViewClient
           import android.widget.Toast
+          import androidx.webkit.WebViewAssetLoader
+          import androidx.webkit.WebViewClientCompat
           import org.json.JSONObject
 
           class MainActivity : Activity() {
@@ -180,9 +188,19 @@ jobs:
                       allowFileAccess = true
                       mediaPlaybackRequiresUserGesture = false
                   }
-                  web.webViewClient = WebViewClient()
+                  web.settings.userAgentString =
+                      "Mozilla/5.0 (Linux; Android 13; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36"
+                  val assetLoader = WebViewAssetLoader.Builder()
+                      .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+                      .build()
+                  web.webViewClient = object : WebViewClientCompat() {
+                      override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                          return assetLoader.shouldInterceptRequest(request.url)
+                      }
+                  }
+                  web.webChromeClient = WebChromeClient()
                   web.addJavascriptInterface(Bridge(), "AndroidBridge")
-                  web.loadUrl("file:///android_asset/www/index.html")
+                  web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
 
                   askPermissions()
                   AdhanScheduler.ensureChannel(this)
