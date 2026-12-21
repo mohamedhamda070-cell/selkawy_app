@@ -147,6 +147,33 @@ button{font-family:inherit;cursor:pointer}
   opacity:0;pointer-events:none;transition:.25s;z-index:9;white-space:nowrap;max-width:90vw}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
+/* ===== الوضع النهاري ===== */
+body.light{--txt:#241a0c;--mut:#7a6a4e;--edge:rgba(150,110,20,.45)}
+body.light .app{background:radial-gradient(140% 55% at 50% 0%,#fffdf6 0%,#f6eeda 45%,#efe4c8 100%)}
+body.light .halo{background:radial-gradient(60% 26% at 50% 0%,rgba(201,162,39,.18),transparent 70%)}
+body.light .card{background:linear-gradient(165deg,#fffdf7 0%,#f7efdb 58%,#efe4c8 100%);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.9),inset 0 -2px 0 rgba(160,120,20,.18),0 10px 22px rgba(120,90,30,.16)}
+body.light .tile{background:linear-gradient(160deg,#fff8e2,#f0e3c0);color:#8a6a1f}
+body.light .iconbtn{background:linear-gradient(160deg,#fffdf6,#f2e8ce)}
+body.light .tabs{background:linear-gradient(180deg,rgba(255,252,244,.55),rgba(245,237,218,.98));
+  border-top-color:rgba(150,110,20,.25)}
+body.light .tab{color:#9a8a6a}
+body.light .tab.on{color:#a97f1f}
+body.light .bannerIn{background:radial-gradient(120% 90% at 80% 0%,#fff6dc,#f4e8c8 45%,#eee2c2)}
+body.light .bannerIn::before{background:linear-gradient(270deg,rgba(255,250,235,.10),rgba(250,240,215,.55) 45%,rgba(248,238,210,.92))}
+body.light .art{opacity:.5}
+body.light .ringIn{background:radial-gradient(circle at 40% 30%,#fffdf7,#f4e9cf)}
+body.light .prow{border-bottom-color:rgba(160,120,20,.18)}
+body.light .prow.on{background:linear-gradient(90deg,rgba(201,162,39,.20),transparent 70%)}
+body.light .prow .ptime{color:#7a6a4e}
+body.light .prow.on .pname,body.light .prow.on .ptime{color:#8a6a1f}
+body.light .gold{background:linear-gradient(180deg,#a9822a,#8a6a1f 35%,#5c4413 65%,#b8860b);
+  -webkit-background-clip:text;background-clip:text}
+body.light .lbl{color:#8a7350}
+body.light .pill{background:rgba(201,162,39,.14);color:#7a5c14}
+body.light .toast{background:rgba(255,252,242,.98);color:#6b4f12}
+body.light .divider{background:linear-gradient(90deg,transparent,rgba(160,120,20,.35),transparent)}
+
 </style>
 </head>
 <body>
@@ -161,6 +188,10 @@ button{font-family:inherit;cursor:pointer}
         <p class="sub">قرآن الشيخ محمد حامد السلكاوي</p>
       </div>
     </div>
+    <button class="iconbtn" id="btnTheme" aria-label="الوضع الليلي أو النهاري">
+      <svg class="iMoon" viewBox="0 0 24 24" fill="none" stroke="#e6cf8f" stroke-width="1.8"><path d="M20 14.5A8 8 0 019.5 4a8.2 8.2 0 1010.5 10.5z"/></svg>
+      <svg class="iSun" viewBox="0 0 24 24" fill="none" stroke="#e6cf8f" stroke-width="1.8" style="display:none"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5 5l1.6 1.6M17.4 17.4L19 19M19 5l-1.6 1.6M6.6 17.4L5 19"/></svg>
+    </button>
     <button class="iconbtn" id="btnRefresh" aria-label="تحديث الموقع">
       <svg viewBox="0 0 24 24" fill="none" stroke="#e6cf8f" stroke-width="1.8"><path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>
     </button>
@@ -499,7 +530,23 @@ button{font-family:inherit;cursor:pointer}
     toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
   }
 
+  // ---------- الوضع الليلي / النهاري ----------
+  function applyTheme(t) {
+    const light = t === 'light';
+    document.body.classList.toggle('light', light);
+    const m = document.querySelector('#btnTheme .iMoon');
+    const s2 = document.querySelector('#btnTheme .iSun');
+    if (m && s2) { m.style.display = light ? 'none' : 'block'; s2.style.display = light ? 'block' : 'none'; }
+    try { localStorage.setItem('theme', light ? 'light' : 'dark'); } catch (e) {}
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
+    let saved = 'dark';
+    try { saved = localStorage.getItem('theme') || 'dark'; } catch (e) {}
+    applyTheme(saved);
+    $('#btnTheme').addEventListener('click', () => {
+      applyTheme(document.body.classList.contains('light') ? 'dark' : 'light');
+    });
     initBanner();
     $('#btnAdhan').addEventListener('click', toggleAdhan);
     $('#btnRefresh').addEventListener('click', () => { toast('بيحدد موقعك…'); askLocation(); });
