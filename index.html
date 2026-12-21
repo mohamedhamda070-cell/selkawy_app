@@ -415,6 +415,9 @@ body.light .fld input,body.light .cinput{color:#241a0c;background:#fffdf6}
 .ytLegal{color:#9d9078;font-size:calc(var(--u)*15);line-height:1.6;text-align:center;margin:0}
 
 .gbtnWrap{margin-top:calc(var(--u)*12);display:flex;justify-content:center;min-height:calc(var(--u)*46)}
+.ebrow{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*12);width:100%;text-align:right;font-family:inherit;color:#f3ecdc;background:rgba(255,255,255,.045);border:1px solid rgba(230,207,143,.18);border-radius:calc(var(--u)*14);padding:calc(var(--u)*12) calc(var(--u)*14);margin-bottom:calc(var(--u)*8);appearance:none}
+.ebrow .srctitle{color:#f6e3a1;font-size:calc(var(--u)*21)}
+.ebrow .srcmeta{color:#a99c82;font-size:calc(var(--u)*16);margin-top:calc(var(--u)*2)}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -655,12 +658,31 @@ body.light .fld input,body.light .cinput{color:#241a0c;background:#fffdf6}
     <div id="adminBody"></div>
   </main>
 
+
+  <main class="content" id="screenEbtihalat" hidden>
+    <div class="apphead">
+      <div style="text-align:center;width:100%">
+        <h1 class="title gold" style="font-size:calc(var(--u)*38)">الابتهالات</h1>
+        <p class="sub" style="margin:0">الشيخ نصر الدين طوبار</p>
+      </div>
+    </div>
+    <div class="card" style="padding:calc(var(--u)*10)">
+        <button class="ebrow" data-file="https://selkawy-api.mohamedhamda070.workers.dev/audio/ebtihalat-tobar-1.mp3" data-title="سال دمعي يا إلهي"><div><div class="srctitle">سال دمعي يا إلهي</div><div class="srcmeta">11:23 · الشيخ نصر الدين طوبار</div></div><div class="srcplay" style="width:calc(var(--u)*56);height:calc(var(--u)*56)"><svg viewBox="0 0 24 24" fill="#2a1f08"><path d="M8 5v14l11-7z"/></svg></div></button>
+        <button class="ebrow" data-file="https://selkawy-api.mohamedhamda070.workers.dev/audio/ebtihalat-tobar-2.mp3" data-title="يا من يراني في علاه"><div><div class="srctitle">يا من يراني في علاه</div><div class="srcmeta">24:08 · الشيخ نصر الدين طوبار</div></div><div class="srcplay" style="width:calc(var(--u)*56);height:calc(var(--u)*56)"><svg viewBox="0 0 24 24" fill="#2a1f08"><path d="M8 5v14l11-7z"/></svg></div></button>
+        <button class="ebrow" data-file="https://selkawy-api.mohamedhamda070.workers.dev/audio/ebtihalat-tobar-3.mp3" data-title="دعاء الفجر"><div><div class="srctitle">دعاء الفجر</div><div class="srcmeta">23:55 · الشيخ نصر الدين طوبار</div></div><div class="srcplay" style="width:calc(var(--u)*56);height:calc(var(--u)*56)"><svg viewBox="0 0 24 24" fill="#2a1f08"><path d="M8 5v14l11-7z"/></svg></div></button>
+        <button class="ebrow" data-file="https://selkawy-api.mohamedhamda070.workers.dev/audio/ebtihalat-tobar-4.mp3" data-title="إليك خشوعي"><div><div class="srctitle">إليك خشوعي</div><div class="srcmeta">4:31 · الشيخ نصر الدين طوبار</div></div><div class="srcplay" style="width:calc(var(--u)*56);height:calc(var(--u)*56)"><svg viewBox="0 0 24 24" fill="#2a1f08"><path d="M8 5v14l11-7z"/></svg></div></button>
+        <button class="ebrow" data-file="https://selkawy-api.mohamedhamda070.workers.dev/audio/ebtihalat-tobar-5.mp3" data-title="يا نصير المظلوم"><div><div class="srctitle">يا نصير المظلوم</div><div class="srcmeta">5:29 · الشيخ نصر الدين طوبار</div></div><div class="srcplay" style="width:calc(var(--u)*56);height:calc(var(--u)*56)"><svg viewBox="0 0 24 24" fill="#2a1f08"><path d="M8 5v14l11-7z"/></svg></div></button>
+        <button class="ebrow" data-file="https://selkawy-api.mohamedhamda070.workers.dev/audio/ebtihalat-tobar-6.mp3" data-title="جل المنادي ينادي"><div><div class="srctitle">جل المنادي ينادي</div><div class="srcmeta">7:22 · الشيخ نصر الدين طوبار</div></div><div class="srcplay" style="width:calc(var(--u)*56);height:calc(var(--u)*56)"><svg viewBox="0 0 24 24" fill="#2a1f08"><path d="M8 5v14l11-7z"/></svg></div></button>
+    </div>
+  </main>
+
 <nav class="tabs">
     <button class="tab on" data-tab="home"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 11l8-7 8 7v9a1 1 0 01-1 1h-5v-6H10v6H5a1 1 0 01-1-1z"/></svg><span>الرئيسية</span></button>
     <button class="tab" data-tab="quran"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h6a3 3 0 013 3v13a3 3 0 00-3-3H4zM20 4h-6a3 3 0 00-3 3v13a3 3 0 013-3h6z"/></svg><span>القرآن</span></button>
     <button class="tab" data-tab="stories"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a4 4 0 100 8 4 4 0 000-8zM6 21v-1.5C6 16.6 8.7 15 12 15s6 1.6 6 4.5V21z"/></svg><span>قصص</span></button>
     <button class="tab" data-tab="msgs"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 5h16a1 1 0 011 1v11a1 1 0 01-1 1H9l-5 4V6a1 1 0 011-1z"/></svg><span>الرسايل</span></button>
     <button class="tab" data-tab="me"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12a4.2 4.2 0 100-8.4A4.2 4.2 0 0012 12zm0 2c-4.4 0-8 2.4-8 5.4V21h16v-1.6c0-3-3.6-5.4-8-5.4z"/></svg><span>حسابي</span></button>
+    <button class="tab" data-tab="ebti"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55A4 4 0 1014 17V7h4V3z"/></svg><span>ابتهالات</span></button>
   </nav>
 
 
@@ -1167,7 +1189,7 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
   window.selkawyMountGoogle = function () {
     var box = document.getElementById('gbtn');
     if (!box || !window.google || !google.accounts || !google.accounts.id) return false;
-    google.accounts.id.initialize({ client_id: '458437238787-d02hn2coeumvh1gd1kgkcvjh7gf13c.apps.googleusercontent.com', callback: window.selkawyGoogle, ux_mode: 'popup' });
+    google.accounts.id.initialize({ client_id: '458437238787-d02hn2coeuamvh1gd1kgkcvjhj7gf13c.apps.googleusercontent.com', callback: window.selkawyGoogle, ux_mode: 'popup' });
     google.accounts.id.renderButton(box, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with', locale: 'ar', width: 300 });
     return true;
   };
@@ -2217,5 +2239,20 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
     </div>
     <p class="ytLegal">التشغيل من يوتيوب جوه التطبيق · علامة يوتيوب ظاهرة حسب شروطهم.</p>
   </div>
+
+<script>
+(function () {
+  document.addEventListener('DOMContentLoaded', function () {
+    var rows = document.querySelectorAll('.ebrow');
+    Array.prototype.forEach.call(rows, function (r) {
+      r.addEventListener('click', function () {
+        if (window.playStory) window.playStory(r.getAttribute('data-file'), r.getAttribute('data-title'));
+      });
+    });
+    var t = document.querySelector('.tab[data-tab=ebti]');
+    if (t) t.addEventListener('click', function () { window.showScreen('screenEbtihalat'); });
+  });
+})();
+</script>
 </body>
 </html>
