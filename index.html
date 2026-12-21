@@ -286,6 +286,16 @@ body.light .eptext p{color:#7a6a4a}
   background:transparent;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
 .pbClose svg{width:calc(var(--u)*22);height:calc(var(--u)*22)}
 
+.reciters{display:flex;gap:calc(var(--u)*12);overflow-x:auto;padding:calc(var(--u)*4) calc(var(--u)*2);flex-wrap:nowrap}
+.rchip{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-start;gap:calc(var(--u)*3);
+  padding:calc(var(--u)*12) calc(var(--u)*18);border-radius:calc(var(--u)*18);font-family:inherit;cursor:pointer;
+  border:1px solid rgba(201,162,39,.3);background:linear-gradient(160deg,rgba(48,37,22,.9),rgba(12,9,6,.95));
+  color:var(--txt);font-size:calc(var(--u)*22)}
+.rchip span{font-size:calc(var(--u)*17);color:var(--mut)}
+.rchip.on{border-color:rgba(246,227,161,.8);box-shadow:0 0 0 calc(var(--u)*2) rgba(201,162,39,.15) inset}
+.rchip.on span{color:#e6cf8f}
+.rchip.soon{opacity:.75}
+
 </style>
 </head>
 <body>
@@ -382,6 +392,8 @@ body.light .eptext p{color:#7a6a4a}
         </div>
       </div>
     </div></div>
+
+    <div class="reciters" id="reciterRow"></div>
 
     <div class="card searchCard">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#8a7c60" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4.3-4.3"/></svg>
@@ -674,6 +686,67 @@ document.addEventListener('click', function(ev){
 
 var stBack = document.getElementById('storiesBack');
 if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'); });
+
+</script>
+<script>
+(function () {
+  var RECITERS = [
+    { id: 'selkawy', name: 'الشيخ محمد حامد السلكاوي', tag: 'تسجيلات الإذاعة' },
+    { id: 'minshawi', name: 'الشيخ محمد صديق المنشاوي', tag: 'مرتل', server: 'https://cdn.mp3quran.net/audio/muhammad-minshawi/r4/' },
+    { id: 'sayed', name: 'الشيخ السيد سعيد', tag: 'قريبًا', soon: true }
+  ];
+  var current = 'selkawy';
+  function pad(n) { return ('00' + n).slice(-3); }
+  function box() { return document.getElementById('surahList'); }
+  function rowEl() { return document.getElementById('reciterRow'); }
+
+  function renderRow() {
+    var el = rowEl(); if (!el) return;
+    el.innerHTML = RECITERS.map(function (r) {
+      return '<button class="rchip' + (r.id === current ? ' on' : '') + (r.soon ? ' soon' : '') + '" data-r="' + r.id + '">' +
+        r.name + '<span>' + r.tag + '</span></button>';
+    }).join('');
+    Array.prototype.forEach.call(el.querySelectorAll('.rchip'), function (b) {
+      b.addEventListener('click', function () { select(b.getAttribute('data-r')); });
+    });
+  }
+
+  function select(id) {
+    current = id; renderRow();
+    var r = RECITERS.filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    if (r.id === 'selkawy') {
+      var s = document.getElementById('surahSearch');
+      if (s) s.dispatchEvent(new Event('input'));
+      return;
+    }
+    if (r.soon) {
+      box().innerHTML = '<div class="soonBox"><div class="soonIcon">🔒</div><h4>قريبًا</h4>' +
+        '<p>تلاوات الشيخ السيد سعيد هتتاح قريبًا.</p></div>';
+      return;
+    }
+    box().innerHTML = (window.RECITATIONS || []).map(function (s) {
+      return '<div class="srow2" data-n="' + s.n + '">' +
+        '<div class="row" style="gap:calc(var(--u)*18)">' +
+        '<div class="snum"><span>' + s.n + '</span></div>' +
+        '<div><div class="sname">' + s.name + '</div>' +
+        '<div class="smeta">' + s.p + ' · ' + s.a + ' آية</div></div></div>' +
+        '<div class="srcplay" style="width:calc(var(--u)*56);height:calc(var(--u)*56)">' +
+        '<svg viewBox="0 0 24 24" fill="#2a1f08"><path d="M8 5v14l11-7z"/></svg></div></div>';
+    }).join('');
+    Array.prototype.forEach.call(box().querySelectorAll('.srow2'), function (row) {
+      row.addEventListener('click', function () {
+        var n = parseInt(row.getAttribute('data-n'), 10);
+        var s = (window.RECITATIONS || []).filter(function (x) { return x.n === n; })[0];
+        playStory(r.server + pad(n) + '.mp3', (s ? s.name : '') + ' — ' + r.name);
+      });
+    });
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    if (rowEl()) { renderRow(); select('selkawy'); }
+  });
+  setTimeout(function () { if (rowEl()) { renderRow(); select('selkawy'); } }, 50);
+})();
 
 </script>
 <script>
