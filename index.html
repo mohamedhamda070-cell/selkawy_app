@@ -264,6 +264,28 @@ body.light .eptext p{color:#7a6a4a}
 .apphead .title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .apphead .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
+.sercard.locked{opacity:.72}
+.serbadge.soon{border-color:rgba(246,227,161,.7);color:#f6e3a1;background:rgba(201,162,39,.12)}
+.soonBox{padding:calc(var(--u)*60) calc(var(--u)*20);text-align:center}
+.soonBox .soonIcon{font-size:calc(var(--u)*52);margin-bottom:calc(var(--u)*12)}
+.soonBox h4{font-size:calc(var(--u)*30);margin:0 0 calc(var(--u)*8);color:#e6cf8f}
+.soonBox p{margin:0;font-size:calc(var(--u)*22);color:var(--mut)}
+.playerBar{position:absolute;left:0;right:0;bottom:calc(var(--u)*150);z-index:5;
+  background:linear-gradient(180deg,rgba(38,29,18,.98),rgba(12,9,6,.99));
+  border-top:1px solid rgba(201,162,39,.4)}
+.pbLine{height:calc(var(--u)*5);background:rgba(255,255,255,.08)}
+.pbLine i{display:block;height:100%;width:0;background:linear-gradient(90deg,#f6e3a1,#c9a227)}
+.pbRow{display:flex;align-items:center;gap:calc(var(--u)*14);padding:calc(var(--u)*14) calc(var(--u)*26)}
+.pbBtn{width:calc(var(--u)*68);height:calc(var(--u)*68);border-radius:50%;border:none;flex:0 0 auto;
+  background:linear-gradient(180deg,#fff6d2,#c9a227 60%,#8a6a1f);display:flex;align-items:center;justify-content:center}
+.pbBtn svg{width:calc(var(--u)*26);height:calc(var(--u)*26)}
+.pbText{flex:1;min-width:0}
+.pbText h4{font-size:calc(var(--u)*23);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pbText p{margin:calc(var(--u)*3) 0 0;font-size:calc(var(--u)*19);color:var(--mut)}
+.pbClose{width:calc(var(--u)*54);height:calc(var(--u)*54);border-radius:50%;border:1px solid rgba(201,162,39,.4);
+  background:transparent;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.pbClose svg{width:calc(var(--u)*22);height:calc(var(--u)*22)}
+
 </style>
 </head>
 <body>
@@ -426,6 +448,20 @@ body.light .eptext p{color:#7a6a4a}
     <button class="tab" data-tab="me"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12a4.2 4.2 0 100-8.4A4.2 4.2 0 0012 12zm0 2c-4.4 0-8 2.4-8 5.4V21h16v-1.6c0-3-3.6-5.4-8-5.4z"/></svg><span>حسابي</span></button>
   </nav>
 
+
+  <div class="playerBar" id="playerBar" hidden>
+    <div class="pbLine"><i id="pbSeek"></i></div>
+    <div class="pbRow">
+      <button class="pbBtn" id="pbBtn" aria-label="تشغيل">
+        <svg viewBox="0 0 24 24" fill="#20180a"><path d="M8 5v14l11-7z"/></svg>
+      </button>
+      <div class="pbText"><h4 id="pbTitle">-</h4><p id="pbTime">0:00 / 0:00</p></div>
+      <button class="pbClose" id="pbClose" aria-label="إغلاق">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#e6cf8f" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+  </div>
+  <audio id="storyAudio" preload="none"></audio>
   <div class="toast" id="toast"></div>
 </div>
 <audio id="adhan" src="adhan.mp3" preload="none"></audio>
@@ -545,11 +581,11 @@ window.SHEIKH_PHOTO='data:image/webp;base64,UklGRvqGAABXRUJQVlA4WAoAAAAQAAAAHwMA
 var STORIES = [
   {id:'anbiya', title:'قصص الأنبياء', sub:'بصوت مصري هادئ · من آدم إلى محمد ﷺ', eps:30, mins:45, sizeMB:420, cover:'linear-gradient(160deg,#3a2a12,#0d0906)', letter:'أ', done:0.32},
   {id:'amr', title:'عمرو بن العاص', sub:'سيرة الصحابي فاتح مصر', eps:12, mins:50, sizeMB:240, cover:'linear-gradient(160deg,#123a2e,#0a0d0b)', letter:'ع', done:1},
-  {id:'sharawy', title:'تفسير الشعراوي', sub:'خواطر حول القرآن الكريم', eps:1050, mins:30, sizeMB:7500, cover:'linear-gradient(160deg,#2b1a3a,#0b070d)', letter:'ش', done:0},
-  {id:'elm', title:'العلم والإيمان', sub:'د. مصطفى محمود', eps:400, mins:25, sizeMB:2100, cover:'linear-gradient(160deg,#1a2b3a,#07090d)', letter:'ع', done:0.08}
+  {id:'sharawy', title:'تفسير الشعراوي', sub:'خواطر حول القرآن الكريم', eps:1050, mins:30, sizeMB:7500, cover:'linear-gradient(160deg,#2b1a3a,#0b070d)', letter:'ش', done:0, locked:true},
+  {id:'elm', title:'العلم والإيمان', sub:'د. مصطفى محمود', eps:400, mins:25, sizeMB:2100, cover:'linear-gradient(160deg,#1a2b3a,#07090d)', letter:'ع', done:0, locked:true}
 ];
 var EPISODES = {
-  anbiya:[['الحلقة 1 — آدم عليه السلام','44:12',1],['الحلقة 2 — آدم وحواء ونزولهما','45:02',1],['الحلقة 3 — قابيل وهابيل','43:30',1],['الحلقة 4 — نوح عليه السلام والطوفان','46:20',1],['الحلقة 5 — نوح: السفينة والنجاة','44:55',0],['الحلقة 6 — هود عليه السلام','45:10',0],['الحلقة 7 — صالح والناقة','43:48',0],['الحلقة 8 — إبراهيم عليه السلام','46:05',0]],
+  anbiya:[['الحلقة 1 — آدم عليه السلام','11:01',1,'https://mohamedhamda070-cell.github.io/selkawy_app/ep01.opus'],['الحلقة 2 — آدم وحواء ونزولهما','45:02',1],['الحلقة 3 — قابيل وهابيل','43:30',1],['الحلقة 4 — نوح عليه السلام والطوفان','46:20',1],['الحلقة 5 — نوح: السفينة والنجاة','44:55',0],['الحلقة 6 — هود عليه السلام','45:10',0],['الحلقة 7 — صالح والناقة','43:48',0],['الحلقة 8 — إبراهيم عليه السلام','46:05',0]],
   amr:[['الحلقة 1 — مولد عمرو ونشأته','49:10',1],['الحلقة 2 — عمرو قبل الإسلام','50:22',1],['الحلقة 3 — إسلامه وهجرته','48:40',1],['الحلقة 4 — في فتح مكة','47:55',1],['الحلقة 5 — عمرو في عهد الصديق','50:30',1],['الحلقة 6 — فتح مصر: الطريق إلى الفرما','51:12',1],['الحلقة 7 — معركة عين شمس','49:35',1],['الحلقة 8 — بناء الفسطاط','48:20',1]],
   sharawy:[['الحلقة 1 — سورة الفاتحة: مقدمة','29:40',0],['الحلقة 2 — الفاتحة: الحمد لله','30:15',0],['الحلقة 3 — الفاتحة: إياك نعبد','28:50',0],['الحلقة 4 — البقرة: بداية السورة','31:05',0],['الحلقة 5 — البقرة: المثل والهداية','30:20',0],['الحلقة 6 — البقرة: بني إسرائيل','29:55',0],['الحلقة 7 — البقرة: البقرة والذبح','30:40',0],['الحلقة 8 — البقرة: آية الكرسي','31:10',0]],
   elm:[['الحلقة 1 — العلم والإيمان: المقدمة','24:30',1],['الحلقة 2 — الكون والإنسان','25:12',1],['الحلقة 3 — من أسرار الخلق','24:58',0],['الحلقة 4 — القرآن والعلوم','25:40',0],['الحلقة 5 — رحلة في الكون','24:20',0],['الحلقة 6 — العقل والقلب','25:05',0],['الحلقة 7 — أسرار النفس','24:44',0],['الحلقة 8 — الإيمان والعلم','25:18',0]]
@@ -565,9 +601,10 @@ function renderStories(){
   if (!box) return;
   box.innerHTML = STORIES.map(function(s){
     var pct = Math.round((s.done||0)*100);
-    var badge = s.done >= 1 ? '<span class="serbadge done">محمّلة ✓</span>'
-      : (s.done > 0 ? '<span class="serbadge">'+pct+'%</span>' : '<span class="serbadge">تحميل</span>');
-    return '<div class="sercard'+(s.id===curSeries?' on':'')+'" data-ser="'+s.id+'">'+
+    var badge = s.locked ? '<span class="serbadge soon">قريبًا</span>'
+      : (s.done >= 1 ? '<span class="serbadge done">محمّلة ✓</span>'
+      : (s.done > 0 ? '<span class="serbadge">'+pct+'%</span>' : '<span class="serbadge">تحميل</span>'));
+    return '<div class="sercard'+(s.id===curSeries?' on':'')+(s.locked?' locked':'')+'" data-ser="'+s.id+'">'+
       '<div class="sercover" style="background:'+s.cover+'">'+s.letter+'</div>'+
       '<div class="serinfo"><h3 class="gold">'+s.title+'</h3>'+
       '<p>'+s.sub+' · '+s.eps+' حلقة · '+fmtSize(s.sizeMB)+'</p>'+
@@ -581,16 +618,60 @@ function renderStories(){
   document.getElementById('epHeadTitle').textContent = 'حلقات ' + s.title;
   document.getElementById('btnDlSeriesTxt').textContent = s.done>=1 ? 'محمّلة بالكامل' : 'تحميل السلسلة ('+fmtSize(s.sizeMB)+')';
   var list = document.getElementById('epList');
+  if (s.locked) {
+    list.innerHTML = '<div class="soonBox"><div class="soonIcon">🔒</div><h4>قريبًا</h4>'+
+      '<p>السلسلة دي هتتاح قريبًا على التطبيق.</p></div>';
+    document.getElementById('btnDlSeriesTxt').textContent = 'قريبًا';
+    return;
+  }
   list.innerHTML = (EPISODES[s.id]||[]).map(function(e,i){
     return '<div class="eprow"><div class="epnum">'+(i+1)+'</div>'+
       '<div class="eptext"><h4>'+e[0]+'</h4><p>'+e[1]+'</p></div>'+
       '<div class="epact">'+
       '<button class="epdl'+(e[2]?' ok':'')+'" aria-label="تحميل"><svg viewBox="0 0 24 24" fill="none" stroke="'+(e[2]?'#9fe0b0':'#e6cf8f')+'" stroke-width="2"><path d="M12 4v10m0 0l-3.5-3.5M12 14l3.5-3.5"/><path d="M5 18h14"/></svg></button>'+
-      '<button class="srcplay" aria-label="تشغيل"><svg viewBox="0 0 24 24" fill="#2a1f08"><path d="M8 5v14l11-7z"/></svg></button>'+
+      '<button class="srcplay" data-audio="'+(e[3]||'')+'" data-title="'+e[0]+'" aria-label="تشغيل"><svg viewBox="0 0 24 24" fill="#2a1f08"><path d="M8 5v14l11-7z"/></svg></button>'+
       '</div></div>';
   }).join('');
 }
 renderStories();
+
+function fmtT(t){
+  if (!isFinite(t)) return '0:00';
+  var m = Math.floor(t/60), sec = Math.floor(t%60);
+  return m + ':' + (sec<10?'0':'') + sec;
+}
+var storyAudio = document.getElementById('storyAudio');
+var playerBar = document.getElementById('playerBar');
+var playerTitle = document.getElementById('pbTitle');
+var playerTime = document.getElementById('pbTime');
+var playerBtn = document.getElementById('pbBtn');
+var playerSeek = document.getElementById('pbSeek');
+
+function playStory(url, title){
+  if (!url) { toast('الصوت هيتوفر قريبًا'); return; }
+  if (storyAudio.getAttribute('src') !== url) storyAudio.setAttribute('src', url);
+  playerTitle.textContent = title || '';
+  playerBar.hidden = false;
+  storyAudio.play().catch(function(){ toast('مش قادر يشغّل الصوت دلوقتي'); });
+}
+function togglePlay(){ if (storyAudio.paused) { storyAudio.play(); } else { storyAudio.pause(); } }
+storyAudio.addEventListener('play', function(){ playerBtn.classList.add('on'); });
+storyAudio.addEventListener('pause', function(){ playerBtn.classList.remove('on'); });
+storyAudio.addEventListener('timeupdate', function(){
+  if (storyAudio.duration) {
+    playerSeek.style.width = (storyAudio.currentTime/storyAudio.duration*100) + '%';
+    playerTime.textContent = fmtT(storyAudio.currentTime) + ' / ' + fmtT(storyAudio.duration);
+  }
+});
+playerBtn.addEventListener('click', togglePlay);
+document.getElementById('pbClose').addEventListener('click', function(){
+  storyAudio.pause(); playerBar.hidden = true;
+});
+document.addEventListener('click', function(ev){
+  var b = ev.target.closest ? ev.target.closest('[data-audio]') : null;
+  if (b) playStory(b.getAttribute('data-audio'), b.getAttribute('data-title'));
+});
+
 var stBack = document.getElementById('storiesBack');
 if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'); });
 
