@@ -363,6 +363,7 @@ button{font-family:inherit;cursor:pointer}
       times = todayTimes(now);
       lastDay = now.getDate();
       $('#dateLine').textContent = 'مواقيت اليوم · ' + now.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' });
+      syncNative(times);
       $('#gregDate').textContent = now.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
       try {
         $('#hijriDate').textContent = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(now) + ' هـ';
@@ -386,6 +387,17 @@ button{font-family:inherit;cursor:pointer}
     let frac = (cur - prevSec) / (nextSec - prevSec);
     frac = Math.max(0, Math.min(1, frac));
     $('#ring').style.setProperty('--p', frac.toFixed(4));
+  }
+
+  // ---------- مزامنة مع أندرويد ----------
+  function syncNative(t) {
+    if (!window.AndroidBridge || !window.AndroidBridge.schedule) return;
+    try {
+      const m = (h) => Math.round(h * 60);
+      window.AndroidBridge.schedule(JSON.stringify({
+        fajr: m(t.fajr), dhuhr: m(t.dhuhr), asr: m(t.asr), maghrib: m(t.maghrib), isha: m(t.isha)
+      }));
+    } catch (e) {}
   }
 
   // ---------- الموقع ----------
@@ -436,8 +448,28 @@ button{font-family:inherit;cursor:pointer}
 
   // ---------- الأذان ----------
   const audio = $('#adhan');
+  function setPlaying(on) {
+    const btn = $('#btnAdhan');
+    btn.classList.toggle('playing', on);
+    btn.querySelector('.iPlay').style.display = on ? 'none' : 'block';
+    btn.querySelector('.iPause').style.display = on ? 'block' : 'none';
+  }
+
   function toggleAdhan() {
     const btn = $('#btnAdhan');
+    if (window.AndroidBridge && window.AndroidBridge.playAdhan) {
+      if (!audio.dataset.nativePlaying) {
+        audio.dataset.nativePlaying = '1';
+        window.AndroidBridge.playAdhan();
+        setPlaying(true);
+        setTimeout(function () { audio.dataset.nativePlaying = ''; setPlaying(false); }, 200000);
+      } else {
+        audio.dataset.nativePlaying = '';
+        window.AndroidBridge.stopAdhan();
+        setPlaying(false);
+      }
+      return;
+    }
     if (audio.paused) {
       audio.play().then(() => {
         btn.classList.add('playing');
@@ -475,6 +507,10 @@ button{font-family:inherit;cursor:pointer}
       if (b.dataset.tab === 'home') return;
       toast('الشاشة دي في الخطوة الجاية');
     }));
+    if (window.AndroidBridge && window.AndroidBridge.hasExactAlarm && !window.AndroidBridge.hasExactAlarm()) {
+      toast('فعّل «المنبهات والتذكيرات» عشان الأذان يشتغل في وقته');
+      setTimeout(function () { try { window.AndroidBridge.openExactAlarmSettings(); } catch (e) {} }, 2500);
+    }
     setPlace(CAIRO.lat, CAIRO.lng, CAIRO.label + ' (افتراضي)', true);
     askLocation();
     setInterval(tick, 1000);
