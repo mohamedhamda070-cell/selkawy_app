@@ -362,6 +362,28 @@ body.light .fld input,body.light .cinput{color:#241a0c;background:#fffdf6}
 #vKind{width:100%;padding:calc(var(--u)*14);border-radius:calc(var(--u)*14);font-family:inherit;font-size:calc(var(--u)*22);
   background:rgba(255,255,255,.05);border:1px solid rgba(201,162,39,.3);color:var(--txt)}
 
+/* messages */
+.annCard{margin:calc(var(--u)*10) calc(var(--u)*22);padding:calc(var(--u)*18);border-radius:calc(var(--u)*20);
+  border:1px solid rgba(201,162,39,.28);background:linear-gradient(165deg,rgba(40,31,19,.95),rgba(12,9,6,.97))}
+.annCard.contest{border-color:rgba(246,227,161,.6);box-shadow:0 0 0 calc(var(--u)*2) rgba(201,162,39,.12) inset}
+.annTag{display:inline-block;font-size:calc(var(--u)*17);padding:calc(var(--u)*3) calc(var(--u)*10);border-radius:99px;
+  background:linear-gradient(180deg,#fff6d2,#c9a227);color:#20180a;margin-bottom:calc(var(--u)*8)}
+.annCard h4{margin:0 0 calc(var(--u)*6);font-size:calc(var(--u)*26);color:#f0d78a}
+.annCard p{margin:0 0 calc(var(--u)*8);font-size:calc(var(--u)*22);line-height:1.6;color:#d9cdb4}
+.radioRow{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*12);
+  padding:calc(var(--u)*14) calc(var(--u)*8);border-bottom:1px solid rgba(201,162,39,.12)}
+.radioRow:last-child{border-bottom:none}
+.radioRow.locked{opacity:.75}
+/* player controls */
+.pbSeekWrap{display:flex;align-items:center;gap:calc(var(--u)*10);padding:0 calc(var(--u)*26)}
+.pbSeek{-webkit-appearance:none;appearance:none;flex:1;height:calc(var(--u)*6);border-radius:99px;
+  background:linear-gradient(90deg,#f6e3a1,#c9a227);outline:none}
+.pbSeek::-webkit-slider-thumb{-webkit-appearance:none;width:calc(var(--u)*24);height:calc(var(--u)*24);border-radius:50%;
+  background:#fff6d2;border:2px solid #b98f28}
+.pbCtl{display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*14);padding:calc(var(--u)*6) calc(var(--u)*26) calc(var(--u)*12)}
+.pbCtl button{background:transparent;border:1px solid rgba(201,162,39,.4);border-radius:99px;color:#e6cf8f;
+  font-family:inherit;font-size:calc(var(--u)*19);padding:calc(var(--u)*6) calc(var(--u)*14)}
+
 </style>
 </head>
 <body>
@@ -577,6 +599,18 @@ body.light .fld input,body.light .cinput{color:#241a0c;background:#fffdf6}
     <div class="card epList" id="dlList"></div>
   </main>
 
+
+  <main class="content" id="screenMsgs" hidden>
+    <div class="apphead">
+      <div style="text-align:center;width:100%"><h1 class="title gold" style="font-size:calc(var(--u)*38)">الرسايل</h1>
+        <p class="sub" style="margin:0">إعلانات ومحطات</p></div>
+    </div>
+    <div class="lbl" style="padding:0 calc(var(--u)*30)">إعلانات</div>
+    <div id="annList"></div>
+    <div class="lbl" style="padding:calc(var(--u)*10) calc(var(--u)*30) 0">الراديو</div>
+    <div class="card" id="radioList" style="margin:0 calc(var(--u)*22)"></div>
+  </main>
+
   <nav class="tabs">
     <button class="tab on" data-tab="home"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 11l8-7 8 7v9a1 1 0 01-1 1h-5v-6H10v6H5a1 1 0 01-1-1z"/></svg><span>الرئيسية</span></button>
     <button class="tab" data-tab="quran"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h6a3 3 0 013 3v13a3 3 0 00-3-3H4zM20 4h-6a3 3 0 00-3 3v13a3 3 0 013-3h6z"/></svg><span>القرآن</span></button>
@@ -587,7 +621,7 @@ body.light .fld input,body.light .cinput{color:#241a0c;background:#fffdf6}
 
 
   <div class="playerBar" id="playerBar" hidden>
-    <div class="pbLine"><i id="pbSeek"></i></div>
+    <div class="pbLine"><i id="pbProgress"></i></div>
     <div class="pbRow">
       <button class="pbBtn" id="pbBtn" aria-label="تشغيل">
         <svg viewBox="0 0 24 24" fill="#20180a"><path d="M8 5v14l11-7z"/></svg>
@@ -596,6 +630,12 @@ body.light .fld input,body.light .cinput{color:#241a0c;background:#fffdf6}
       <button class="pbClose" id="pbClose" aria-label="إغلاق">
         <svg viewBox="0 0 24 24" fill="none" stroke="#e6cf8f" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
+    </div>
+    <div class="pbSeekWrap"><input class="pbSeek" id="pbSeek" type="range" min="0" max="1000" value="0"></div>
+    <div class="pbCtl">
+      <button id="pbBack15">-15</button>
+      <button id="pbSpeed">1x</button>
+      <button id="pbFwd15">+15</button>
     </div>
   </div>
   <audio id="storyAudio" preload="none"></audio>
@@ -797,22 +837,57 @@ var playerTitle = document.getElementById('pbTitle');
 var playerTime = document.getElementById('pbTime');
 var playerBtn = document.getElementById('pbBtn');
 var playerSeek = document.getElementById('pbSeek');
+var playerProgress = document.getElementById('pbProgress');
 
 function playStory(url, title){
   if (!url) { toast('الصوت هيتوفر قريبًا'); return; }
-  if (storyAudio.getAttribute('src') !== url) storyAudio.setAttribute('src', url);
+  if (storyAudio.getAttribute('src') !== url) {
+    storyAudio.setAttribute('src', url);
+    var saved = null;
+    try { saved = localStorage.getItem('pos:' + url); } catch (e) {}
+    if (saved) {
+      storyAudio.addEventListener('loadedmetadata', function once() {
+        storyAudio.removeEventListener('loadedmetadata', once);
+        var t = parseFloat(saved);
+        if (t > 5 && t < (storyAudio.duration - 10)) { storyAudio.currentTime = t; toast('بنكمل من ' + fmtT(t)); }
+      });
+    }
+  }
   playerTitle.textContent = title || '';
   playerBar.hidden = false;
   storyAudio.play().catch(function(){ toast('مش قادر يشغّل الصوت دلوقتي'); });
 }
 function togglePlay(){ if (storyAudio.paused) { storyAudio.play(); } else { storyAudio.pause(); } }
 storyAudio.addEventListener('play', function(){ playerBtn.classList.add('on'); });
-storyAudio.addEventListener('pause', function(){ playerBtn.classList.remove('on'); });
+storyAudio.addEventListener('pause', function(){ playerBtn.classList.remove('on'); savePos(); });
 storyAudio.addEventListener('timeupdate', function(){
   if (storyAudio.duration) {
-    playerSeek.style.width = (storyAudio.currentTime/storyAudio.duration*100) + '%';
+    playerProgress.style.width = (storyAudio.currentTime/storyAudio.duration*100) + '%';
     playerTime.textContent = fmtT(storyAudio.currentTime) + ' / ' + fmtT(storyAudio.duration);
+    if (!seeking) playerSeek.value = Math.round(storyAudio.currentTime/storyAudio.duration*1000);
+    saveTick();
   }
+});
+function savePos(){
+  var src = storyAudio.getAttribute('src');
+  if (!src) return;
+  try { localStorage.setItem('pos:' + src, String(storyAudio.currentTime)); } catch (e) {}
+}
+var saveT = 0;
+function saveTick(){ var n = Date.now(); if (n - saveT > 5000) { saveT = n; savePos(); } }
+var seeking = false;
+playerSeek.addEventListener('input', function(){ seeking = true; });
+playerSeek.addEventListener('change', function(){
+  if (storyAudio.duration) storyAudio.currentTime = (parseFloat(playerSeek.value)/1000) * storyAudio.duration;
+  seeking = false; savePos();
+});
+document.getElementById('pbFwd15').addEventListener('click', function(){ storyAudio.currentTime = Math.min(storyAudio.duration || 0, storyAudio.currentTime + 15); });
+document.getElementById('pbBack15').addEventListener('click', function(){ storyAudio.currentTime = Math.max(0, storyAudio.currentTime - 15); });
+var speeds = [1, 1.25, 1.5, 2], speedIx = 0;
+document.getElementById('pbSpeed').addEventListener('click', function(){
+  speedIx = (speedIx + 1) % speeds.length;
+  storyAudio.playbackRate = speeds[speedIx];
+  document.getElementById('pbSpeed').textContent = speeds[speedIx] + 'x';
 });
 playerBtn.addEventListener('click', togglePlay);
 document.getElementById('pbClose').addEventListener('click', function(){
@@ -1368,6 +1443,55 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
 </script>
 <script>
 (function () {
+  var API = 'https://selkawy-api.mohamedhamda070.workers.dev';
+  function tok() { try { return localStorage.getItem('selkawy_token') || ''; } catch (e) { return ''; } }
+  function get(path) {
+    var h = { 'content-type': 'application/json' };
+    if (tok()) h['authorization'] = 'Bearer ' + tok();
+    return fetch(API + path, { headers: h }).then(function (r) { return r.json(); }).catch(function () { return null; });
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+  function when(ts) { var d = Math.floor((Date.now() - ts) / 60000); if (d < 60) return d + ' د'; if (d < 1440) return Math.floor(d / 60) + ' س'; return Math.floor(d / 1440) + ' ي'; }
+
+  function render() {
+    var annBox = document.getElementById('annList');
+    var radioBox = document.getElementById('radioList');
+    if (!annBox) return;
+    annBox.innerHTML = '<div class="skeleton">بيحمّل…</div>';
+    get('/announcements').then(function (d) {
+      var list = (d && d.announcements) || [];
+      annBox.innerHTML = list.length ? list.map(function (a) {
+        return '<div class="annCard' + (a.kind === 'contest' ? ' contest' : '') + '">' +
+          (a.kind === 'contest' ? '<span class="annTag">مسابقة</span>' : '') +
+          '<h4>' + esc(a.title) + '</h4>' +
+          (a.body ? '<p>' + esc(a.body) + '</p>' : '') +
+          '<span class="pmeta">' + when(a.created_at) + '</span></div>';
+      }).join('') : '<div class="skeleton">مفيش إعلانات لسه</div>';
+    });
+    get('/radio').then(function (d) {
+      var list = (d && d.stations) || [];
+      if (!radioBox) return;
+      radioBox.innerHTML = list.map(function (s) {
+        return '<div class="radioRow' + (s.locked ? ' locked' : '') + '">' +
+          '<div><div class="srctitle">' + esc(s.name) + '</div>' +
+          '<div class="srcmeta">' + esc(s.city || '') + (s.locked ? ' · قريبًا' : '') + '</div></div>' +
+          '<span class="serbadge' + (s.locked ? ' soon' : '') + '">' + (s.locked ? 'قريبًا' : 'تشغيل') + '</span></div>';
+      }).join('') || '<div class="skeleton">مفيش محطات</div>';
+    });
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    var t = document.querySelector('.tab[data-tab="msgs"]');
+    if (t) t.addEventListener('click', function () { setTimeout(render, 0); });
+  });
+  setTimeout(function () {
+    var t = document.querySelector('.tab[data-tab="msgs"]');
+    if (t) t.addEventListener('click', function () { setTimeout(render, 0); });
+  }, 80);
+})();
+
+</script>
+<script>
+(function () {
   const P = window.PrayerTimes;
   const CAIRO = { lat: 30.0444, lng: 31.2357, label: 'القاهرة، مصر' };
   let place = Object.assign({}, CAIRO, { fallback: true });
@@ -1618,6 +1742,7 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
       if (t === 'quran') return showScreen('screenQuran');
       if (t === 'stories') return showScreen('screenStories');
       if (t === 'me') return showScreen('screenMe');
+      if (t === 'msgs') return showScreen('screenMsgs');
       toast('الشاشة دي في الخطوة الجاية');
     }));
     if (window.AndroidBridge && window.AndroidBridge.hasExactAlarm && !window.AndroidBridge.hasExactAlarm()) {
