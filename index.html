@@ -626,6 +626,11 @@ body.light .fld input,body.light .cinput{color:#241a0c;background:#fffdf6}
       <p class="small mut" id="adhanPermState" style="margin:0 0 calc(var(--u)*12)">علشان الأذان يشتغل والتطبيق مقفول، التطبيق محتاج صلاحية الإشعارات والمنبه الدقيق.</p>
       <button class="btnGold" id="adhanPermBtn" style="width:100%">ظبط صلاحيات الأذان</button>
       <button class="btnGhost" id="adhanTestBtn" style="width:100%;margin-top:calc(var(--u)*10)">جرّب الأذان بعد دقيقتين</button>
+      <!-- selkawy-after-v1 -->
+      <label class="row" style="align-items:center;gap:calc(var(--u)*10);margin-top:calc(var(--u)*14);cursor:pointer">
+        <input type="checkbox" id="afterAdhanChk" checked style="width:calc(var(--u)*22);height:calc(var(--u)*22)">
+        <span class="small">دعاء بعد الأذان (الشيخ الشعراوي)</span>
+      </label>
     </div>
   </main>
 
@@ -2441,6 +2446,17 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
     if (!card || !btn) return;
     if (!window.AndroidBridge || !window.AndroidBridge.openPermissionSettings) { card.style.display = 'none'; return; }
     btn.addEventListener('click', function () { try { window.AndroidBridge.openPermissionSettings(); } catch (e) {} });
+    var chk = document.getElementById('afterAdhanChk');
+    if (chk) {
+      if (!window.AndroidBridge || !window.AndroidBridge.afterAdhanEnabled) chk.parentNode.style.display = 'none';
+      else {
+        try { chk.checked = !!window.AndroidBridge.afterAdhanEnabled(); } catch (e) {}
+        chk.addEventListener('change', function () {
+          try { window.AndroidBridge.setAfterAdhan(!!chk.checked); } catch (e) {}
+          toast(chk.checked ? 'الدعاء هيشتغل بعد الأذان' : 'الدعاء بعد الأذان مقفول');
+        });
+      }
+    }
     if (tb) {
       if (!window.AndroidBridge.testAdhan) tb.style.display = 'none';
       else tb.addEventListener('click', function () {
