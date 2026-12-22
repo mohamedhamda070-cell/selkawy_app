@@ -647,8 +647,8 @@ jobs:
             adb exec-out screencap -p > ci/01-home.png
             adb shell uiautomator dump /sdcard/ui1.xml || true
             adb pull /sdcard/ui1.xml ci/ui1.xml || true
-            W=$(adb shell wm size | tr -d '\r' | awk -Fx '{print $1}' | awk -F': ' '{print $2}')
-            H=$(adb shell wm size | tr -d '\r' | awk -Fx '{print $2}')
+            W=$(python3 -c "import struct;d=open('ci/01-home.png','rb').read(33);print(struct.unpack('>I',d[16:20])[0])")
+            H=$(python3 -c "import struct;d=open('ci/01-home.png','rb').read(33);print(struct.unpack('>I',d[20:24])[0])")
             echo "screen $W x $H"
             adb shell input tap $((W*75/100)) $((H*79/100))
             sleep 7
