@@ -500,18 +500,18 @@ jobs:
                   web.postDelayed({ runPermStep(0) }, 1800)
               }
 
-              private fun ask(title: String, msg: String, run: () -> Unit) {
+              private fun ask(title: String, msg: String, go: () -> Unit) {
                   try {
                       android.app.AlertDialog.Builder(this)
                           .setTitle(title)
                           .setMessage(msg)
                           .setCancelable(false)
-                          .setPositiveButton("سماح") { d, _ -> d.dismiss(); run() }
+                          .setPositiveButton("سماح") { d, _ -> d.dismiss(); go() }
                           .setNegativeButton("بعدين") { d, _ -> d.dismiss(); finishPermFlow("skipped") }
                           .show()
                   } catch (e: Exception) {
                       Log.e("SelkawyPerm", "dialog failed: " + e.message)
-                      run()
+                      go()
                   }
               }
 
@@ -1050,7 +1050,9 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build APK
-        run: gradle :app:assembleRelease --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          gradle :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/build.log
 
       - name: Collect APK
         run: |
@@ -1080,6 +1082,18 @@ jobs:
           files: selkawy.apk
           make_latest: true
           overwrite_files: true
+
+      - name: Publish build log
+        if: always()
+        continue-on-error: true
+        run: |
+          cp /tmp/build.log build.log 2>/dev/null || echo "no build log" > build.log
+          git config user.name ci
+          git config user.email ci@users.noreply.github.com
+          git checkout -B ci-buildlog
+          git add -f build.log
+          git commit -m "ci: build log [skip ci]" || true
+          git push -f origin ci-buildlog || true
 
   verify:
     needs: build
