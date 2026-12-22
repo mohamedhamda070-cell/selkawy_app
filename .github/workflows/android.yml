@@ -676,13 +676,17 @@ jobs:
             adb exec-out screencap -p > ci/03-reader.png || true
             adb shell uiautomator dump /sdcard/ui3.xml || true
             adb pull /sdcard/ui3.xml ci/ui3.xml || true
-            adb shell input touchscreen tap 669 1194 || true
-            sleep 45
+            adb shell input touchscreen tap 300 1194 || true
+            sleep 20
             adb exec-out screencap -p > ci/04-yt.png || true
+            adb shell input touchscreen tap 669 1194 || true
+            sleep 25
+            adb exec-out screencap -p > ci/05-yt2.png || true
+            adb shell input touchscreen tap 451 1194 || true
+            sleep 40
+            adb exec-out screencap -p > ci/06-me.png || true
             adb shell uiautomator dump /sdcard/ui4.xml || true
             adb pull /sdcard/ui4.xml ci/ui4.xml || true
-            sleep 20
-            adb exec-out screencap -p > ci/05-yt2.png || true
       - name: Attach screenshots to release
         if: always()
         uses: softprops/action-gh-release@v2
