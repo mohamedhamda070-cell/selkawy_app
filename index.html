@@ -418,6 +418,20 @@ body.light .fld input,body.light .cinput{color:#241a0c;background:#fffdf6}
 .ebrow{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*12);width:100%;text-align:right;font-family:inherit;color:#f3ecdc;background:rgba(255,255,255,.045);border:1px solid rgba(230,207,143,.18);border-radius:calc(var(--u)*14);padding:calc(var(--u)*12) calc(var(--u)*14);margin-bottom:calc(var(--u)*8);appearance:none}
 .ebrow .srctitle{color:#f6e3a1;font-size:calc(var(--u)*21)}
 .ebrow .srcmeta{color:#a99c82;font-size:calc(var(--u)*16);margin-top:calc(var(--u)*2)}
+
+/* ---- تنزيل التلاوات ---- */
+.dlbtn{background:rgba(230,207,143,.08);border:1px solid rgba(230,207,143,.4);color:#e6cf8f;border-radius:50%;
+ width:calc(var(--u)*42);height:calc(var(--u)*42);display:flex;align-items:center;justify-content:center;
+ cursor:pointer;font-size:calc(var(--u)*20);line-height:1;flex:0 0 auto}
+.dlbtn.busy{border-color:#e6cf8f;background:rgba(230,207,143,.2);animation:dlpulse 1s infinite}
+.dlbtn.done{background:rgba(90,200,130,.16);border-color:rgba(90,200,130,.65);color:#7ee2a8}
+@keyframes dlpulse{0%{opacity:.5}50%{opacity:1}100%{opacity:.5}}
+.dlrow{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*10);padding:calc(var(--u)*12) 0;border-bottom:1px solid rgba(230,207,143,.12)}
+.dlrow .dln{font-size:calc(var(--u)*16);color:#f3ecdc}
+.dlrow .dls{font-size:calc(var(--u)*13);color:#9d9078;margin-top:calc(var(--u)*4)}
+.dlrow button{background:none;border:1px solid rgba(230,207,143,.35);color:#e6cf8f;border-radius:calc(var(--u)*10);
+ padding:calc(var(--u)*8) calc(var(--u)*12);font-size:calc(var(--u)*14);cursor:pointer}
+.dlrow button.del{border-color:rgba(220,90,90,.5);color:#e88}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -499,6 +513,7 @@ body.light .fld input,body.light .cinput{color:#241a0c;background:#fffdf6}
     <div class="apphead">
       <div><h1 class="title gold">القرآن الكريم</h1>
         <p class="sub" id="quranSub">تلاوات وتسجيلات إذاعية</p></div>
+      <div class="iconbtn" id="btnDl" aria-label="التنزيلات" style="font-size:calc(var(--u)*20)">⤓</div>
       <div class="iconbtn" id="btnQSearch" aria-label="بحث">
         <svg viewBox="0 0 24 24" fill="none" stroke="#e6cf8f" stroke-width="1.9"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4.3-4.3"/></svg>
       </div>
@@ -2127,6 +2142,114 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
   }
   window.showScreen = showScreen;
 
+  // ---------- التنزيلات ----------
+  function dlNative() {
+    return (window.AndroidBridge && window.AndroidBridge.download) ? window.AndroidBridge : null;
+  }
+  function dlList() {
+    try {
+      if (window.AndroidBridge && window.AndroidBridge.downloadsJson) {
+        return JSON.parse(window.AndroidBridge.downloadsJson());
+      }
+    } catch (e) {}
+    return [];
+  }
+  function dlFind(name) {
+    var l = dlList();
+    for (var i = 0; i < l.length; i++) if (l[i].name === name) return l[i];
+    return null;
+  }
+  function dlUrlFor(s) {
+    var a = (window.SELKAWY_AUDIO || {})[String(s.n)];
+    return a ? a.url : null;
+  }
+  function dlNameFor(s) { return 'selkawy-' + s.n + '.mp3'; }
+  function dlIsDone(s) {
+    var st = dlFind(dlNameFor(s));
+    return !!(st && st.status === 8);
+  }
+  function dlPaint(btn, s) {
+    if (!btn) return;
+    btn.classList.remove('busy');
+    if (dlIsDone(s)) { btn.classList.add('done'); btn.textContent = '✓'; }
+    else { btn.classList.remove('done'); btn.textContent = '⤓'; }
+  }
+  function dlStart(n, btn) {
+    var s = (window.RECITATIONS || []).filter(function (x) { return x.n === n; })[0];
+    if (!s) return;
+    var url = dlUrlFor(s);
+    if (!url) { toast('مفيش ملف صوتي للسورة دي'); return; }
+    var nat = dlNative();
+    if (!nat) { toast('التنزيل بيشتغل جوه تطبيق الأندرويد'); return; }
+    var name = dlNameFor(s);
+    if (dlIsDone(s)) { toast('السورة متحمّلة بالفعل'); dlPaint(btn, s); return; }
+    var id = '';
+    try { id = String(nat.download(url, name)); } catch (e) { id = 'err'; }
+    if (id.indexOf('err') === 0) { toast('مش قادر أبدأ التنزيل'); return; }
+    if (btn) { btn.classList.add('busy'); btn.textContent = '…'; }
+    toast('بيتنزّل: ' + s.name);
+    var tries = 0;
+    var t = setInterval(function () {
+      tries++;
+      var st = dlFind(name);
+      if (st && st.status === 8) {
+        clearInterval(t); dlPaint(btn, s); toast('خلص التنزيل: ' + s.name); renderDownloads();
+      } else if (st && st.status === 16) {
+        clearInterval(t); if (btn) { btn.classList.remove('busy'); btn.textContent = '⤓'; } toast('فشل التنزيل — جرّب تاني');
+      } else if (tries > 900) {
+        clearInterval(t); if (btn) { btn.classList.remove('busy'); btn.textContent = '⤓'; }
+      }
+    }, 2000);
+  }
+  function dlDelete(name) {
+    try {
+      if (window.AndroidBridge && window.AndroidBridge.deleteDownload) window.AndroidBridge.deleteDownload(name);
+    } catch (e) {}
+    renderDownloads();
+    var rows = document.querySelectorAll('.dlbtn');
+    Array.prototype.forEach.call(rows, function (b) {
+      var n = parseInt(b.getAttribute('data-dl'), 10);
+      var s = (window.RECITATIONS || []).filter(function (x) { return x.n === n; })[0];
+      if (s) dlPaint(b, s);
+    });
+    toast('اتمسح');
+  }
+  function renderDownloads() {
+    var box = document.getElementById('dlList');
+    if (!box) return;
+    var l = dlList().filter(function (d) { return d.status === 8 || d.status === 1 || d.status === 2 || d.status === 4; });
+    var sub = document.getElementById('dlSub');
+    if (sub) sub.textContent = l.length ? (l.length + ' ملف محفوظ — تشتغل من غير نت') : 'مفيش تنزيلات لسه';
+    if (!l.length) {
+      box.innerHTML = '<div style="padding:calc(var(--u)*16);color:#9d9078">مفيش تنزيلات لسه. اضغط ⤓ جنب أي سورة في تاب القرآن.</div>';
+      return;
+    }
+    box.innerHTML = l.map(function (d) {
+      var label = d.name.replace(/^selkawy-/, 'سورة ').replace(/\.mp3$/, '');
+      var size = d.total ? (Math.round(d.total / 1048576) + ' ميجا') : '';
+      var pct = (d.status === 8) ? '' : (' · ' + (d.total ? Math.round(d.done * 100 / d.total) + '%' : 'بيتنزّل'));
+      return '<div class="dlrow"><div><div class="dln">' + label + '</div>' +
+        '<div class="dls">' + size + pct + '</div></div>' +
+        '<div class="row" style="gap:calc(var(--u)*8)">' +
+        (d.status === 8 ? '<button data-play="' + d.name + '">تشغيل</button>' : '') +
+        '<button class="del" data-del="' + d.name + '">مسح</button></div></div>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('[data-del]'), function (b) {
+      b.addEventListener('click', function () { dlDelete(b.getAttribute('data-del')); });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('[data-play]'), function (b) {
+      b.addEventListener('click', function () {
+        var name = b.getAttribute('data-play');
+        var src = window.AndroidBridge ? ('https://appassets.androidplatform.net/downloads/' + encodeURIComponent(name)) : '';
+        if (!src) { toast('التشغيل بيشتغل جوه التطبيق'); return; }
+        if (window.playStory) window.playStory(src, 'تلاوة محفوظة');
+        else toast('مش قادر أشغّل');
+      });
+    });
+  }
+  window.renderDownloads = renderDownloads;
+  window.dlStart = dlStart;
+
   function fmtDur(sec) {
     const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
     return h ? (h + ':' + String(m).padStart(2, '0') + ' س' ) : (m + ' د');
@@ -2144,11 +2267,18 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
         '<div class="snum"><span>' + s.n + '</span></div>' +
         '<div><div class="sname">' + s.name + '</div>' +
         '<div class="smeta">' + s.p + ' · ' + s.a + ' آية</div></div></div>' +
-        '<div class="scount">' + (s.s.length ? s.s.length + ' تلاوة' : '—') + '</div></div>';
+        '<div class="scount">' + (s.s.length ? s.s.length + ' تلاوة' : '—') + '</div>' +
+        (dlUrlFor(s) ? '<button class="dlbtn" data-dl="' + s.n + '" aria-label="تنزيل">⤓</button>' : '') + '</div>';
     }).join('');
     box.innerHTML = rows || '<div style="padding:20px;color:#9d9078">مفيش نتائج</div>';
     box.querySelectorAll('.srow2').forEach(function (r) {
       r.addEventListener('click', function () { openSurah(parseInt(r.dataset.n, 10)); });
+    });
+    box.querySelectorAll('.dlbtn').forEach(function (b) {
+      var n = parseInt(b.getAttribute('data-dl'), 10);
+      var s = (window.RECITATIONS || []).filter(function (x) { return x.n === n; })[0];
+      if (s) dlPaint(b, s);
+      b.addEventListener('click', function (ev) { ev.stopPropagation(); dlStart(n, b); });
     });
   }
 
@@ -2162,7 +2292,8 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
     const audioRow = au ? ('<div class="srcrow"><div><div class="srctitle">تشغيل السورة كاملة</div>' +
       '<div class="srcmeta">المصدر: تسجيلات إذاعية مؤقتة (archive.org)</div></div>' +
       '<button class="srcplay" id="btnFullAudio" aria-label="تشغيل">' +
-      '<svg viewBox="0 0 24 24" fill="#231a08"><path d="M8 5l11 7-11 7z"/></svg></button></div>') : '';
+      '<svg viewBox="0 0 24 24" fill="#231a08"><path d="M8 5l11 7-11 7z"/></svg></button>' +
+      '<button class="dlbtn" data-dl="' + s.n + '" aria-label="تنزيل">⤓</button></div>') : '';
     list.innerHTML = audioRow + (s.s.length ? s.s.map(function (x, i) {
       return '<div class="srcrow"><div><div class="srctitle">' + x.t + '</div>' +
         '<div class="srcmeta">' + x.c + ' · ' + fmtDur(x.d) + '</div></div>' +
@@ -2171,6 +2302,12 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
     }).join('') : '<div style="padding:20px;color:#9d9078">مفيش تسجيل متاح لهذه السورة لحد الآن</div>');
     const full = document.getElementById('btnFullAudio');
     if (full && au) full.addEventListener('click', function () { playStory(au.url, s.name + ' — الشيخ محمد حامد السلكاوي'); });
+    list.querySelectorAll('.dlbtn').forEach(function (b) {
+      var n2 = parseInt(b.getAttribute('data-dl'), 10);
+      var s2 = (window.RECITATIONS || []).filter(function (x) { return x.n === n2; })[0];
+      if (s2) dlPaint(b, s2);
+      b.addEventListener('click', function (ev) { ev.stopPropagation(); dlStart(n2, b); });
+    });
     list.querySelectorAll('.srcplay').forEach(function (b) {
       b.addEventListener('click', function () { toast('الصوت بيتجهّز — هيشتغل في التحديث الجاي'); });
     });
@@ -2195,6 +2332,10 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
       applyTheme(document.body.classList.contains('light') ? 'dark' : 'light');
     });
     initBanner();
+    var bdl = document.getElementById('btnDl');
+    if (bdl) bdl.addEventListener('click', function () { renderDownloads(); showScreen('screenDl'); });
+    var bdb = document.getElementById('btnDlBack');
+    if (bdb) bdb.addEventListener('click', function () { showScreen('screenQuran'); });
     var yc = document.getElementById('ytClose');
     if (yc) yc.addEventListener('click', closeYt);
     $('#btnAdhan').addEventListener('click', toggleAdhan);
@@ -2230,6 +2371,17 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
 })();
 
 </script>
+
+  <main class="content" id="screenDl" hidden>
+    <div class="apphead">
+      <div><h1 class="title gold">التنزيلات</h1>
+        <p class="sub" id="dlSub">تلاوات محفوظة على التليفون — تشتغل من غير نت</p></div>
+      <div class="iconbtn" id="btnDlBack" aria-label="رجوع">&#8592;</div>
+    </div>
+    <div class="card" id="dlList" style="padding:calc(var(--u)*14)">
+      <div style="padding:calc(var(--u)*16);color:#9d9078">مفيش تنزيلات لسه</div>
+    </div>
+  </main>
 
   <div class="ytModal" id="ytModal" hidden>
     <div class="ytBar">
