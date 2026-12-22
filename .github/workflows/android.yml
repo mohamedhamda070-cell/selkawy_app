@@ -195,12 +195,15 @@ jobs:
                           if (u.host != "appassets.androidplatform.net") return null
                           val rawPath = u.path ?: "/"
                           if (rawPath.startsWith("/downloads/")) {
-                              val nm = rawPath.removePrefix("/downloads/")
-                              val dir = getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS)
-                              val f = java.io.File(dir, nm)
-                              if (!f.exists()) return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", HashMap(), null)
-                              val mime = if (nm.endsWith(".mp3")) "audio/mpeg" else "application/octet-stream"
-                              return WebResourceResponse(mime, null, java.io.FileInputStream(f))
+                              val dlName = rawPath.removePrefix("/downloads/")
+                              val dlDir = this@MainActivity.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS)
+                              val dlFile = java.io.File(dlDir, dlName)
+                              if (dlFile.exists()) {
+                                  val dlStream = java.io.FileInputStream(dlFile)
+                                  val dlMime = if (dlName.endsWith(".mp3")) "audio/mpeg" else "application/octet-stream"
+                                  return WebResourceResponse(dlMime, null, dlStream)
+                              }
+                              return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", HashMap(), null)
                           }
                           var path = rawPath.removePrefix("/assets/")
                           if (path.isEmpty() || path.endsWith("/")) path += "index.html"
@@ -350,13 +353,14 @@ jobs:
                   @JavascriptInterface
                   fun download(url: String, name: String): String {
                       return try {
-                          val dm = getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
+                          val dm = this@MainActivity.getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
                           val req = android.app.DownloadManager.Request(android.net.Uri.parse(url))
                           req.setTitle(name)
                           req.setDescription("سلكاوي مصر")
                           req.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                           req.setDestinationInExternalFilesDir(this@MainActivity, android.os.Environment.DIRECTORY_DOWNLOADS, name)
-                          "id:" + dm.enqueue(req)
+                          val id = dm.enqueue(req)
+                          "id:" + id
                       } catch (e: Exception) {
                           "err:" + (e.message ?: "unknown")
                       }
@@ -366,18 +370,18 @@ jobs:
                   fun downloadsJson(): String {
                       val arr = org.json.JSONArray()
                       try {
-                          val dm = getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
-                          val c = dm.query(android.app.DownloadManager.Query())
-                          if (c != null) {
-                              while (c.moveToNext()) {
+                          val dm = this@MainActivity.getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
+                          val cur = dm.query(android.app.DownloadManager.Query())
+                          if (cur != null) {
+                              while (cur.moveToNext()) {
                                   val o = org.json.JSONObject()
-                                  o.put("name", c.getString(c.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_TITLE)))
-                                  o.put("status", c.getInt(c.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_STATUS)))
-                                  o.put("done", c.getLong(c.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)))
-                                  o.put("total", c.getLong(c.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_TOTAL_SIZE_BYTES)))
+                                  o.put("name", cur.getString(cur.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_TITLE)))
+                                  o.put("status", cur.getInt(cur.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_STATUS)))
+                                  o.put("done", cur.getLong(cur.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)))
+                                  o.put("total", cur.getLong(cur.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_TOTAL_SIZE_BYTES)))
                                   arr.put(o)
                               }
-                              c.close()
+                              cur.close()
                           }
                       } catch (e: Exception) {
                       }
@@ -387,20 +391,21 @@ jobs:
                   @JavascriptInterface
                   fun deleteDownload(name: String) {
                       try {
-                          val dm = getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
-                          val c = dm.query(android.app.DownloadManager.Query())
-                          val ids = ArrayList<Long>()
-                          if (c != null) {
-                              while (c.moveToNext()) {
-                                  val t = c.getString(c.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_TITLE))
-                                  if (t == name) ids.add(c.getLong(c.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_ID)))
+                          val dm = this@MainActivity.getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
+                          val cur = dm.query(android.app.DownloadManager.Query())
+                          if (cur != null) {
+                              while (cur.moveToNext()) {
+                                  val t = cur.getString(cur.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_TITLE))
+                                  if (t == name) {
+                                      val id = cur.getLong(cur.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_ID))
+                                      dm.remove(id)
+                                  }
                               }
-                              c.close()
+                              cur.close()
                           }
-                          for (id in ids) dm.remove(id)
-                          val dir = getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS)
-                          val f = java.io.File(dir, name)
-                          if (f.exists()) f.delete()
+                          val dlDir = this@MainActivity.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS)
+                          val dlFile = java.io.File(dlDir, name)
+                          if (dlFile.exists()) dlFile.delete()
                       } catch (e: Exception) {
                       }
                   }
