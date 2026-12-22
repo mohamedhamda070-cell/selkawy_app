@@ -1202,7 +1202,7 @@ jobs:
               private fun playAdhan() {
                   Thread {
                       val ok = remoteOk(AdhanScheduler.REMOTE_ADHAN)
-                      runOnUiThread {
+                      android.os.Handler(android.os.Looper.getMainLooper()).post {
                           if (ok) playRemote(AdhanScheduler.REMOTE_ADHAN, true) else playLocal(R.raw.adhan, true)
                       }
                   }.start()
@@ -1216,7 +1216,7 @@ jobs:
                   }
                   Thread {
                       val ok = remoteOk(AdhanScheduler.REMOTE_AFTER)
-                      runOnUiThread {
+                      android.os.Handler(android.os.Looper.getMainLooper()).post {
                           if (ok) playRemote(AdhanScheduler.REMOTE_AFTER, false) else playLocal(R.raw.after_adhan, false)
                       }
                   }.start()
