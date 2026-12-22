@@ -723,26 +723,26 @@ jobs:
             mkdir -p ci
             adb install -r selkawy.apk || true
             adb shell pm grant com.selkawy.app android.permission.ACCESS_FINE_LOCATION || true
-            adb shell pm grant com.selkawy.app android.permission.ACCESS_COARSE_LOCATION || true
             adb shell pm grant com.selkawy.app android.permission.POST_NOTIFICATIONS || true
             adb shell am start -n com.selkawy.app/.MainActivity || true
             sleep 45
             adb exec-out screencap -p > ci/01-home.png || true
-            adb shell dumpsys alarm | grep -i -A3 selkawy > ci/alarms-before.txt || true
-            adb shell am force-stop com.selkawy.app || true
-            sleep 3
-            adb logcat -c || true
-            adb shell am broadcast -n com.selkawy.app/.AdhanReceiver -a com.selkawy.app.ADHAN --es prayer dhuhr --ei minutes 900 || true
-            sleep 15
-            adb logcat -d -s SelkawyAdhan:V AndroidRuntime:E ActivityManager:I MediaPlayer:I > ci/logcat.txt || true
-            adb shell dumpsys activity services com.selkawy.app > ci/services.txt || true
-            adb shell dumpsys audio > ci/audio.txt || true
-            adb shell dumpsys notification --noredact | grep -i -B2 -A6 selkawy > ci/notif.txt || true
-            adb shell cmd statusbar expand-notifications || true
+            adb shell dumpsys alarm | grep -i -A2 selkawy > ci/alarms-before.txt || true
+            adb root || true
             sleep 4
+            adb shell date 12221459002026.00 || true
+            adb shell date || true
+            adb shell input keyevent KEYCODE_HOME || true
+            adb logcat -c || true
+            sleep 110
+            adb logcat -d -s SelkawyAdhan:V AndroidRuntime:E ActivityManager:I MediaPlayer:I AudioService:I > ci/logcat.txt || true
+            adb shell dumpsys activity services com.selkawy.app > ci/services.txt || true
+            adb shell dumpsys audio | grep -i -E "player|started|state" | head -30 > ci/audio.txt || true
+            adb shell cmd statusbar expand-notifications || true
+            sleep 5
             adb exec-out screencap -p > ci/09-notif.png || true
             adb shell cmd statusbar collapse || true
-            adb shell dumpsys alarm | grep -i -A3 selkawy > ci/alarms-after.txt || true
+            adb shell dumpsys alarm | grep -i -A2 selkawy > ci/alarms-after.txt || true
       - name: Attach screenshots to release
         if: always()
         uses: softprops/action-gh-release@v2
@@ -754,7 +754,6 @@ jobs:
             ci/logcat.txt
             ci/services.txt
             ci/audio.txt
-            ci/notif.txt
             ci/alarms-before.txt
             ci/alarms-after.txt
             ci/tap.log
