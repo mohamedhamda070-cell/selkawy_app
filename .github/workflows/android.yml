@@ -228,6 +228,63 @@ jobs:
           fi
 
 
+      - name: Patch site js 2
+        continue-on-error: true
+        run: |
+          python3 - <<'PYEOF2'
+          #!/usr/bin/env python3
+          # -*- coding: utf-8 -*-
+          """Second site patch: on/off switch for the after-adhan dua."""
+          import sys
+
+          PATH = sys.argv[1] if len(sys.argv) > 1 else 'index.html'
+          MARK = '<!-- selkawy-after-v1 -->'
+
+          s = open(PATH, encoding='utf-8').read()
+          if MARK in s:
+              print('already patched')
+              sys.exit(0)
+
+          old = '''      <button class="btnGhost" id="adhanTestBtn" style="width:100%;margin-top:calc(var(--u)*10)">جرّب الأذان بعد دقيقتين</button>'''
+          assert s.count(old) == 1, s.count(old)
+          new = old + '''
+                <!-- selkawy-after-v1 -->
+                <label class="row" style="align-items:center;gap:calc(var(--u)*10);margin-top:calc(var(--u)*14);cursor:pointer">
+                  <input type="checkbox" id="afterAdhanChk" checked style="width:calc(var(--u)*22);height:calc(var(--u)*22)">
+                  <span class="small">دعاء بعد الأذان (الشيخ الشعراوي)</span>
+                </label>'''
+          s = s.replace(old, new)
+
+          old_js = '''    if (tb) {'''
+          assert s.count(old_js) == 1, s.count(old_js)
+          new_js = '''    var chk = document.getElementById('afterAdhanChk');
+              if (chk) {
+                if (!window.AndroidBridge || !window.AndroidBridge.afterAdhanEnabled) chk.parentNode.style.display = 'none';
+                else {
+                  try { chk.checked = !!window.AndroidBridge.afterAdhanEnabled(); } catch (e) {}
+                  chk.addEventListener('change', function () {
+                    try { window.AndroidBridge.setAfterAdhan(!!chk.checked); } catch (e) {}
+                    toast(chk.checked ? 'الدعاء هيشتغل بعد الأذان' : 'الدعاء بعد الأذان مقفول');
+                  });
+                }
+              }
+              if (tb) {'''
+          s = s.replace(old_js, new_js)
+
+          open(PATH, 'w', encoding='utf-8').write(s)
+          print('patched after-adhan toggle')
+
+          PYEOF2
+          if git diff --quiet index.html; then
+            echo "no site change"
+          else
+            git config user.name ci
+            git config user.email ci@users.noreply.github.com
+            git add index.html
+            git commit -m "site: after-adhan switch [skip ci]"
+            git push origin HEAD:main || true
+          fi
+
       - name: Write project files
         run: |
           set -e
@@ -269,8 +326,8 @@ jobs:
                   applicationId = "com.selkawy.app"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 10
-                  versionName = "1.0.8"
+                  versionCode = 11
+                  versionName = "1.0.9"
               }
 
               signingConfigs {
@@ -762,7 +819,15 @@ jobs:
                   }
 
                   @JavascriptInterface
-                  fun toast(msg: String) {
+                                    fun afterAdhanEnabled(): Boolean = AdhanScheduler.afterEnabled(this@MainActivity)
+
+                                    @JavascriptInterface
+                                    fun setAfterAdhan(on: Boolean) {
+                                        AdhanScheduler.setAfterEnabled(this@MainActivity, on)
+                                    }
+
+                                    @JavascriptInterface
+                                    fun toast(msg: String) {
                       runOnUiThread { Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show() }
                   }
               }
@@ -929,7 +994,14 @@ jobs:
                   }
               }
 
-              fun rescheduleFromPrefs(ctx: Context) {
+              fun afterEnabled(ctx: Context): Boolean =
+                                ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("after_enabled", false)
+
+                            fun setAfterEnabled(ctx: Context, on: Boolean) {
+                                ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("after_enabled", on).apply()
+                            }
+
+                            fun rescheduleFromPrefs(ctx: Context) {
                   val t = load(ctx)
                   if (t.isNotEmpty()) scheduleAll(ctx, t)
               }
@@ -967,6 +1039,7 @@ jobs:
           class AdhanService : Service() {
           
               private var player: MediaPlayer? = null
+                  private var afterPlayer: MediaPlayer? = null
           
               override fun onBind(intent: Intent?): IBinder? = null
           
@@ -1002,8 +1075,8 @@ jobs:
                           mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
                           afd.close()
                           mp.prepare()
-                          mp.setOnCompletionListener { stopSelf() }
-                          mp.setOnErrorListener { _, _, _ -> stopSelf(); true }
+                          mp.setOnCompletionListener { playAfterAdhan() }
+                          mp.setOnErrorListener { _, _, _ -> playAfterAdhan(); true }
                           player = mp
                           Log.i("SelkawyAdhan", "player ready, duration ms = " + mp.duration)
                       }
@@ -1017,13 +1090,45 @@ jobs:
                   return START_NOT_STICKY
               }
           
+              private fun playAfterAdhan() {
+                  if (!AdhanScheduler.afterEnabled(this)) {
+                      Log.i("SelkawyAdhan", "after-adhan disabled, stopping")
+                      stopSelf()
+                      return
+                  }
+                  try {
+                      val attrs = AudioAttributes.Builder()
+                          .setUsage(AudioAttributes.USAGE_ALARM)
+                          .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                          .build()
+                      val mp = MediaPlayer()
+                      mp.setAudioAttributes(attrs)
+                      mp.setWakeMode(this@AdhanService, PowerManager.PARTIAL_WAKE_LOCK)
+                      val afd = resources.openRawResourceFd(R.raw.after_adhan)
+                      mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                      afd.close()
+                      mp.prepare()
+                      mp.setOnCompletionListener { stopSelf() }
+                      mp.setOnErrorListener { _, _, _ -> stopSelf(); true }
+                      afterPlayer = mp
+                      mp.start()
+                      Log.i("SelkawyAdhan", "after-adhan playback started, duration ms = " + mp.duration)
+                  } catch (e: Exception) {
+                      Log.e("SelkawyAdhan", "after-adhan failed: " + e.message)
+                      stopSelf()
+                  }
+              }
+
               override fun onDestroy() {
                   try {
-                      player?.stop()
-                      player?.release()
-                  } catch (e: Exception) {
-                  }
-                  player = null
+                          player?.stop()
+                          player?.release()
+                          afterPlayer?.stop()
+                          afterPlayer?.release()
+                      } catch (e: Exception) {
+                      }
+                      player = null
+                      afterPlayer = null
                   super.onDestroy()
               }
           }
@@ -1032,6 +1137,7 @@ jobs:
           cp index.html app/src/main/assets/www/index.html
           cp adhan.mp3 app/src/main/assets/www/adhan.mp3
           cp adhan.mp3 app/src/main/res/raw/adhan.mp3
+                    if [ -f after-adhan.mp3 ]; then cp after-adhan.mp3 app/src/main/res/raw/after_adhan.mp3; else cp adhan.mp3 app/src/main/res/raw/after_adhan.mp3; fi
           printf 'org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=false\nandroid.nonTransitiveRClass=true\n' > gradle.properties
 
       - name: Decode signing key
@@ -1122,7 +1228,7 @@ jobs:
             timeout 30 adb devices || true
             timeout 30 adb shell getprop ro.build.version.sdk || true
             timeout 30 adb shell getprop sys.boot_completed || true
-            echo 'aW1wb3J0IHJlLCBzdWJwcm9jZXNzLCBzeXMsIHRpbWUKClBBVCA9IHsKICAgICdleHBsYWluJzogcmUuY29tcGlsZShyJ15cdTA2MzNcdTA2NDVcdTA2MjdcdTA2MmQkJyksCiAgICAnYWxsb3cnOiByZS5jb21waWxlKHInXihhbGxvd3xhbGxvdyBhbGx8d2hpbGUgdXNpbmcgdGhlIGFwcHxvbmx5IHRoaXMgdGltZXxva3xnb3QgaXQpJCcsIHJlLkkpLAogICAgJ3RvZ2dsZSc6IHJlLmNvbXBpbGUocidhbGFybXxyZW1pbmRlcicsIHJlLkkpLAp9CgoKZGVmIGR1bXAoKToKICAgIHN1YnByb2Nlc3MucnVuKFsnYWRiJywgJ3NoZWxsJywgJ3VpYXV0b21hdG9yJywgJ2R1bXAnLCAnL3NkY2FyZC91aS54bWwnXSwgY2FwdHVyZV9vdXRwdXQ9VHJ1ZSwgdGV4dD1UcnVlLCB0aW1lb3V0PTI1KQogICAgcmV0dXJuIHN1YnByb2Nlc3MucnVuKFsnYWRiJywgJ3NoZWxsJywgJ2NhdCcsICcvc2RjYXJkL3VpLnhtbCddLCBjYXB0dXJlX291dHB1dD1UcnVlLCB0ZXh0PVRydWUsIHRpbWVvdXQ9MjUpLnN0ZG91dAoKCmRlZiBub2Rlcyh4KToKICAgIGZvciBtIGluIHJlLmZpbmRpdGVyKHInPG5vZGVbXj5dKj4nLCB4KToKICAgICAgICB0YWcgPSBtLmdyb3VwKDApCiAgICAgICAgdCA9IHJlLnNlYXJjaChyJyB0ZXh0PSIoW14iXSopIicsIHRhZykKICAgICAgICBkID0gcmUuc2VhcmNoKHInIGNvbnRlbnQtZGVzYz0iKFteIl0qKSInLCB0YWcpCiAgICAgICAgYiA9IHJlLnNlYXJjaChyJ2JvdW5kcz0iXFsoXGQrKSwoXGQrKVxdXFsoXGQrKSwoXGQrKVxdIicsIHRhZykKICAgICAgICBjID0gcmUuc2VhcmNoKHInY2hlY2thYmxlPSIoXHcrKSIgY2hlY2tlZD0iKFx3KykiJywgdGFnKQogICAgICAgIGlmIG5vdCBiOgogICAgICAgICAgICBjb250aW51ZQogICAgICAgIGxhYmVsID0gKCh0Lmdyb3VwKDEpIGlmIHQgZWxzZSAnJykgKyAnICcgKyAoZC5ncm91cCgxKSBpZiBkIGVsc2UgJycpKS5zdHJpcCgpCiAgICAgICAgeWllbGQgbGFiZWwsIHR1cGxlKGludCh2KSBmb3IgdiBpbiBiLmdyb3VwcygpKSwgKGMuZ3JvdXBzKCkgaWYgYyBlbHNlIE5vbmUpCgoKa2V5ID0gc3lzLmFyZ3ZbMV0KbGltaXQgPSBmbG9hdChzeXMuYXJndlsyXSkgaWYgbGVuKHN5cy5hcmd2KSA+IDIgZWxzZSAyMC4wCmVuZCA9IHRpbWUudGltZSgpICsgbGltaXQKd2hpbGUgdGltZS50aW1lKCkgPCBlbmQ6CiAgICBwYWdlID0gZHVtcCgpCiAgICBoaXQgPSBOb25lCiAgICBmb3IgbGFiZWwsIGJveCwgY2hrIGluIG5vZGVzKHBhZ2UpOgogICAgICAgIGlmIFBBVFtrZXldLnNlYXJjaChsYWJlbCk6CiAgICAgICAgICAgIGhpdCA9IChsYWJlbCwgYm94KQogICAgICAgICAgICBicmVhawogICAgICAgIGlmIGtleSA9PSAndG9nZ2xlJyBhbmQgY2hrIGFuZCBjaGtbMF0gPT0gJ3RydWUnIGFuZCBjaGtbMV0gPT0gJ2ZhbHNlJzoKICAgICAgICAgICAgaGl0ID0gKGxhYmVsLCBib3gpCiAgICAgICAgICAgIGJyZWFrCiAgICBpZiBoaXQ6CiAgICAgICAgeDEsIHkxLCB4MiwgeTIgPSBoaXRbMV0KICAgICAgICBzdWJwcm9jZXNzLnJ1bihbJ2FkYicsICdzaGVsbCcsICdpbnB1dCcsICd0YXAnLCBzdHIoKHgxICsgeDIpIC8vIDIpLCBzdHIoKHkxICsgeTIpIC8vIDIpXSwgdGltZW91dD0yNSkKICAgICAgICBwcmludCgndGFwcGVkJywgcmVwcihoaXRbMF0pKQogICAgICAgIHN5cy5leGl0KDApCiAgICB0aW1lLnNsZWVwKDIpCnByaW50KCdub3QgZm91bmQnLCBrZXkpCnN5cy5leGl0KDEpCg==' | base64 -d > ci/tap.py
+            echo 'aW1wb3J0IHJlLCBzdWJwcm9jZXNzLCBzeXMsIHRpbWUKClBBVCA9IHsKICAgICdleHBsYWluJzogcmUuY29tcGlsZShyJ15cdTA2MzNcdTA2NDVcdTA2MjdcdTA2MmQkJyksCiAgICAnYWxsb3cnOiByZS5jb21waWxlKHInXihhbGxvd3xhbGxvdyBhbGx8d2hpbGUgdXNpbmcgdGhlIGFwcHxvbmx5IHRoaXMgdGltZXxva3xnb3QgaXQpJCcsIHJlLkkpLAogICAgJ3RvZ2dsZSc6IHJlLmNvbXBpbGUocidhbGFybXxyZW1pbmRlcicsIHJlLkkpLAogICAgJ3F1cmFuJzogcmUuY29tcGlsZShyJ15cdTA2MjdcdTA2NDRcdTA2NDJcdTA2MzFcdTA2MjJcdTA2NDYkJyksCiAgICAnZG93bmxvYWQnOiByZS5jb21waWxlKHInXihcdTJiMTN8XHUwNjJhXHUwNjQ2XHUwNjMyXHUwNjRhXHUwNjQ0KSQnKSwKfQoKCmRlZiBkdW1wKCk6CiAgICBzdWJwcm9jZXNzLnJ1bihbJ2FkYicsICdzaGVsbCcsICd1aWF1dG9tYXRvcicsICdkdW1wJywgJy9zZGNhcmQvdWkueG1sJ10sIGNhcHR1cmVfb3V0cHV0PVRydWUsIHRleHQ9VHJ1ZSwgdGltZW91dD0yNSkKICAgIHJldHVybiBzdWJwcm9jZXNzLnJ1bihbJ2FkYicsICdzaGVsbCcsICdjYXQnLCAnL3NkY2FyZC91aS54bWwnXSwgY2FwdHVyZV9vdXRwdXQ9VHJ1ZSwgdGV4dD1UcnVlLCB0aW1lb3V0PTI1KS5zdGRvdXQKCgpkZWYgbm9kZXMoeCk6CiAgICBmb3IgbSBpbiByZS5maW5kaXRlcihyJzxub2RlW14+XSo+JywgeCk6CiAgICAgICAgdGFnID0gbS5ncm91cCgwKQogICAgICAgIHQgPSByZS5zZWFyY2gocicgdGV4dD0iKFteIl0qKSInLCB0YWcpCiAgICAgICAgZCA9IHJlLnNlYXJjaChyJyBjb250ZW50LWRlc2M9IihbXiJdKikiJywgdGFnKQogICAgICAgIGIgPSByZS5zZWFyY2gocidib3VuZHM9IlxbKFxkKyksKFxkKylcXVxbKFxkKyksKFxkKylcXSInLCB0YWcpCiAgICAgICAgYyA9IHJlLnNlYXJjaChyJ2NoZWNrYWJsZT0iKFx3KykiIGNoZWNrZWQ9IihcdyspIicsIHRhZykKICAgICAgICBpZiBub3QgYjoKICAgICAgICAgICAgY29udGludWUKICAgICAgICBsYWJlbCA9ICgodC5ncm91cCgxKSBpZiB0IGVsc2UgJycpICsgJyAnICsgKGQuZ3JvdXAoMSkgaWYgZCBlbHNlICcnKSkuc3RyaXAoKQogICAgICAgIHlpZWxkIGxhYmVsLCB0dXBsZShpbnQodikgZm9yIHYgaW4gYi5ncm91cHMoKSksIChjLmdyb3VwcygpIGlmIGMgZWxzZSBOb25lKQoKCmtleSA9IHN5cy5hcmd2WzFdCmxpbWl0ID0gZmxvYXQoc3lzLmFyZ3ZbMl0pIGlmIGxlbihzeXMuYXJndikgPiAyIGVsc2UgMjAuMAplbmQgPSB0aW1lLnRpbWUoKSArIGxpbWl0CndoaWxlIHRpbWUudGltZSgpIDwgZW5kOgogICAgcGFnZSA9IGR1bXAoKQogICAgaGl0ID0gTm9uZQogICAgZm9yIGxhYmVsLCBib3gsIGNoayBpbiBub2RlcyhwYWdlKToKICAgICAgICBpZiBQQVRba2V5XS5zZWFyY2gobGFiZWwpOgogICAgICAgICAgICBoaXQgPSAobGFiZWwsIGJveCkKICAgICAgICAgICAgYnJlYWsKICAgICAgICBpZiBrZXkgPT0gJ3RvZ2dsZScgYW5kIGNoayBhbmQgY2hrWzBdID09ICd0cnVlJyBhbmQgY2hrWzFdID09ICdmYWxzZSc6CiAgICAgICAgICAgIGhpdCA9IChsYWJlbCwgYm94KQogICAgICAgICAgICBicmVhawogICAgaWYgaGl0OgogICAgICAgIHgxLCB5MSwgeDIsIHkyID0gaGl0WzFdCiAgICAgICAgc3VicHJvY2Vzcy5ydW4oWydhZGInLCAnc2hlbGwnLCAnaW5wdXQnLCAndGFwJywgc3RyKCh4MSArIHgyKSAvLyAyKSwgc3RyKCh5MSArIHkyKSAvLyAyKV0sIHRpbWVvdXQ9MjUpCiAgICAgICAgcHJpbnQoJ3RhcHBlZCcsIHJlcHIoaGl0WzBdKSkKICAgICAgICBzeXMuZXhpdCgwKQogICAgdGltZS5zbGVlcCgyKQpwcmludCgnbm90IGZvdW5kJywga2V5KQpzeXMuZXhpdCgxKQo=' | base64 -d > ci/tap.py
             timeout 30 adb wait-for-device || true
             timeout 30 adb uninstall com.selkawy.app || true
             timeout 30 adb install -r selkawy.apk || true
@@ -1180,12 +1286,17 @@ jobs:
             timeout 30 adb exec-out screencap -p > ci/31-adhan-notif.png || true
             timeout 30 adb shell cmd statusbar collapse || true
             timeout 30 adb shell dumpsys alarm | grep -i -A3 selkawy > ci/alarms-after.txt || true
-            timeout 30 adb shell input tap 800 1966 || true
-            sleep 8
-            timeout 30 adb exec-out screencap -p > ci/40-quran.png || true
-            timeout 30 adb shell uiautomator dump /sdcard/u3.xml >/dev/null 2>&1 || true
-            timeout 30 adb shell cat /sdcard/u3.xml > ci/ui-3.xml || true
-            for f in ci/20-perm-1.png ci/21-perm-2.png ci/22-perm-3.png ci/23-perm-4.png ci/24-perm-5.png ci/25-perm-6.png ci/26-after-perms.png ci/30-adhan-shot.png ci/31-adhan-notif.png ci/perm-log.txt ci/perm-state.txt ci/adhan-log.txt ci/adhan-services.txt ci/adhan-audio.txt ci/adhan-notif.txt ci/alarms-before.txt ci/alarms-after.txt ci/proc-after-kill.txt ci/ui-1.xml ci/ui-2.xml ci/40-quran.png ci/ui-3.xml; do [ -s "$f" ] || echo "missing" > "$f"; done
+            timeout 30 adb shell am start -n com.selkawy.app/.MainActivity || true
+                        sleep 12
+                        python3 ci/tap.py quran 25 || true
+                        sleep 8
+                        timeout 30 adb exec-out screencap -p > ci/40-quran.png || true
+                        python3 ci/tap.py download 15 || true
+                        sleep 10
+                        timeout 30 adb exec-out screencap -p > ci/41-download.png || true
+                        timeout 30 adb shell uiautomator dump /sdcard/u3.xml >/dev/null 2>&1 || true
+                        timeout 30 adb shell cat /sdcard/u3.xml > ci/ui-3.xml || true
+            for f in ci/20-perm-1.png ci/21-perm-2.png ci/22-perm-3.png ci/23-perm-4.png ci/24-perm-5.png ci/25-perm-6.png ci/26-after-perms.png ci/30-adhan-shot.png ci/31-adhan-notif.png ci/perm-log.txt ci/perm-state.txt ci/adhan-log.txt ci/adhan-services.txt ci/adhan-audio.txt ci/adhan-notif.txt ci/alarms-before.txt ci/alarms-after.txt ci/proc-after-kill.txt ci/ui-1.xml ci/ui-2.xml ci/40-quran.png ci/41-download.png ci/ui-3.xml; do [ -s "$f" ] || echo "missing" > "$f"; done
       - name: Attach screenshots to release
         if: always()
         continue-on-error: true
@@ -1214,6 +1325,7 @@ jobs:
             ci/ui-1.xml
             ci/ui-2.xml
             ci/40-quran.png
+            ci/41-download.png
             ci/ui-3.xml
           overwrite_files: true
       - name: Commit screenshots
