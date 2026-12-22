@@ -2268,7 +2268,7 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
         '<div><div class="sname">' + s.name + '</div>' +
         '<div class="smeta">' + s.p + ' · ' + s.a + ' آية</div></div></div>' +
         '<div class="scount">' + (s.s.length ? s.s.length + ' تلاوة' : '—') + '</div>' +
-        (dlUrlFor(s) ? '<button class="dlbtn" data-dl="' + s.n + '" aria-label="تنزيل">⤓</button>' : '') + '</div>';
+        ((dlUrlFor(s) && dlNative()) ? '<button class="dlbtn" data-dl="' + s.n + '" aria-label="تنزيل">⤓</button>' : '') + '</div>';
     }).join('');
     box.innerHTML = rows || '<div style="padding:20px;color:#9d9078">مفيش نتائج</div>';
     box.querySelectorAll('.srow2').forEach(function (r) {
@@ -2293,7 +2293,7 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
       '<div class="srcmeta">المصدر: تسجيلات إذاعية مؤقتة (archive.org)</div></div>' +
       '<button class="srcplay" id="btnFullAudio" aria-label="تشغيل">' +
       '<svg viewBox="0 0 24 24" fill="#231a08"><path d="M8 5l11 7-11 7z"/></svg></button>' +
-      '<button class="dlbtn" data-dl="' + s.n + '" aria-label="تنزيل">⤓</button></div>') : '';
+      (dlNative() ? '<button class="dlbtn" data-dl="' + s.n + '" aria-label="تنزيل">⤓</button>' : '') + '</div>') : '';
     list.innerHTML = audioRow + (s.s.length ? s.s.map(function (x, i) {
       return '<div class="srcrow"><div><div class="srctitle">' + x.t + '</div>' +
         '<div class="srcmeta">' + x.c + ' · ' + fmtDur(x.d) + '</div></div>' +
