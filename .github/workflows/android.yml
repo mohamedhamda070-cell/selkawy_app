@@ -668,25 +668,25 @@ jobs:
             adb shell am start -n com.selkawy.app/.MainActivity
             sleep 40
             adb exec-out screencap -p > ci/01-home.png
-            adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | tee -a ci/tap.log || true
-            adb shell input touchscreen tap 806 1818
-            sleep 25
-            adb exec-out screencap -p > ci/02-quran.png
-            adb shell uiautomator dump /sdcard/ui2.xml || true
-            adb pull /sdcard/ui2.xml ci/ui2.xml || true
-            adb shell input swipe 274 1818 274 1818 120
-            sleep 25
+            adb shell input touchscreen tap 274 1818
+            sleep 30
             adb exec-out screencap -p > ci/06-me.png
             adb shell uiautomator dump /sdcard/ui6.xml || true
             adb pull /sdcard/ui6.xml ci/ui6.xml || true
-            grep -o "text=\"[^\"]*\" [^>]*bounds=\"[^\"]*\"" ci/ui6.xml | head -40 | tee -a ci/tap.log || true
-            adb shell input touchscreen tap 540 700
-            sleep 40
+            B=$(tr '<' '\n' < ci/ui6.xml | grep -i 'google' | head -1 | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"')
+            N=$(echo "$B" | grep -o '[0-9]*' | tr '\n' ' ')
+            echo "google node: $B nums: $N" | tee -a ci/tap.log
+            X=540
+            Y=700
+            if [ -n "$N" ]; then set -- $N; X=$(( ($1+$3)/2 )); Y=$(( ($2+$4)/2 )); fi
+            echo "tap google at $X $Y" | tee -a ci/tap.log
+            adb shell input touchscreen tap $X $Y
+            sleep 45
             adb exec-out screencap -p > ci/07-google.png
             adb shell uiautomator dump /sdcard/ui7.xml || true
             adb pull /sdcard/ui7.xml ci/ui7.xml || true
+            sleep 35
             adb exec-out screencap -p > ci/08-google2.png
-            adb shell dumpsys package com.selkawy.app | grep -E "versionName|versionCode" | head -3 || true
       - name: Attach screenshots to release
         if: always()
         uses: softprops/action-gh-release@v2
