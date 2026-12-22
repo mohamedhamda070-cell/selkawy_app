@@ -640,7 +640,17 @@ jobs:
 
               private fun handleIntent(i: Intent?) {
                   if (i == null) return
-                  if (i.action == "com.selkawy.app.TEST_ADHAN") {
+                  if (i.action == "com.selkawy.app.TEST_AFTER") {
+                                        try {
+                                            val svc = Intent(this, AdhanService::class.java).putExtra("after_only", true)
+                                            if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc) else startService(svc)
+                                            Log.i("SelkawyPerm", "after-adhan test requested")
+                                        } catch (e: Exception) {
+                                            Log.e("SelkawyPerm", "after test failed: " + e.message)
+                                        }
+                                        return
+                                    }
+                                    if (i.action == "com.selkawy.app.TEST_ADHAN") {
                       val secs = try { (i.getStringExtra("secs") ?: "120").toInt() } catch (e: Exception) { 120 }
                       AdhanScheduler.scheduleTest(this, secs)
                       Log.i("SelkawyPerm", "test adhan requested in " + secs + "s")
@@ -995,7 +1005,7 @@ jobs:
               }
 
               fun afterEnabled(ctx: Context): Boolean =
-                                ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("after_enabled", false)
+                                ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("after_enabled", true)
 
                             fun setAfterEnabled(ctx: Context, on: Boolean) {
                                 ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("after_enabled", on).apply()
@@ -1045,7 +1055,8 @@ jobs:
           
               override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
                   val prayer = intent?.getStringExtra("prayer") ?: ""
-                  val title = if (prayer == "تجربة") "تجربة الأذان" else "أذان " + AdhanScheduler.prayerName(prayer)
+                          val afterOnly = intent?.getBooleanExtra("after_only", false) ?: false
+                          val title = if (afterOnly) "دعاء بعد الأذان" else if (prayer == "تجربة") "تجربة الأذان" else "أذان " + AdhanScheduler.prayerName(prayer)
           
                   val open = PendingIntent.getActivity(
                       this, 0, Intent(this, MainActivity::class.java),
@@ -1061,6 +1072,12 @@ jobs:
                       .build()
           
                   startForeground(7, notif)
+
+                  if (afterOnly) {
+                      Log.i("SelkawyAdhan", "after-only mode")
+                      playAfterAdhan()
+                      return START_NOT_STICKY
+                  }
           
                   try {
                       if (player == null) {
@@ -1286,7 +1303,15 @@ jobs:
             timeout 30 adb exec-out screencap -p > ci/31-adhan-notif.png || true
             timeout 30 adb shell cmd statusbar collapse || true
             timeout 30 adb shell dumpsys alarm | grep -i -A3 selkawy > ci/alarms-after.txt || true
-            timeout 30 adb shell am start -n com.selkawy.app/.MainActivity || true
+            timeout 30 adb shell am start -n com.selkawy.app/.MainActivity -a com.selkawy.app.TEST_AFTER || true
+                        sleep 14
+                        timeout 30 adb logcat -d -s SelkawyAdhan:V > ci/after-log.txt || true
+                        timeout 30 adb shell dumpsys audio | grep -i -E "MediaPlayer|state|player" | head -30 > ci/after-audio.txt || true
+                        timeout 30 adb shell dumpsys activity services com.selkawy.app > ci/after-services.txt || true
+                        timeout 30 adb exec-out screencap -p > ci/50-after.png || true
+                        timeout 30 adb shell am force-stop com.selkawy.app || true
+                        sleep 3
+                        timeout 30 adb shell am start -n com.selkawy.app/.MainActivity || true
                         sleep 12
                         python3 ci/tap.py quran 25 || true
                         sleep 8
@@ -1296,7 +1321,7 @@ jobs:
                         timeout 30 adb exec-out screencap -p > ci/41-download.png || true
                         timeout 30 adb shell uiautomator dump /sdcard/u3.xml >/dev/null 2>&1 || true
                         timeout 30 adb shell cat /sdcard/u3.xml > ci/ui-3.xml || true
-            for f in ci/20-perm-1.png ci/21-perm-2.png ci/22-perm-3.png ci/23-perm-4.png ci/24-perm-5.png ci/25-perm-6.png ci/26-after-perms.png ci/30-adhan-shot.png ci/31-adhan-notif.png ci/perm-log.txt ci/perm-state.txt ci/adhan-log.txt ci/adhan-services.txt ci/adhan-audio.txt ci/adhan-notif.txt ci/alarms-before.txt ci/alarms-after.txt ci/proc-after-kill.txt ci/ui-1.xml ci/ui-2.xml ci/40-quran.png ci/41-download.png ci/ui-3.xml; do [ -s "$f" ] || echo "missing" > "$f"; done
+            for f in ci/20-perm-1.png ci/21-perm-2.png ci/22-perm-3.png ci/23-perm-4.png ci/24-perm-5.png ci/25-perm-6.png ci/26-after-perms.png ci/30-adhan-shot.png ci/31-adhan-notif.png ci/perm-log.txt ci/perm-state.txt ci/adhan-log.txt ci/adhan-services.txt ci/adhan-audio.txt ci/adhan-notif.txt ci/alarms-before.txt ci/alarms-after.txt ci/proc-after-kill.txt ci/ui-1.xml ci/ui-2.xml ci/40-quran.png ci/41-download.png ci/after-log.txt ci/after-audio.txt ci/after-services.txt ci/50-after.png ci/ui-3.xml; do [ -s "$f" ] || echo "missing" > "$f"; done
       - name: Attach screenshots to release
         if: always()
         continue-on-error: true
@@ -1327,6 +1352,10 @@ jobs:
             ci/40-quran.png
             ci/41-download.png
             ci/ui-3.xml
+            ci/after-log.txt
+            ci/after-audio.txt
+            ci/after-services.txt
+            ci/50-after.png
           overwrite_files: true
       - name: Commit screenshots
         if: always()
