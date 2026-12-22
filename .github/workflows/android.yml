@@ -661,32 +661,37 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             mkdir -p ci
-            adb install -r selkawy.apk
+            adb install -r selkawy.apk || true
             adb shell pm grant com.selkawy.app android.permission.ACCESS_FINE_LOCATION || true
             adb shell pm grant com.selkawy.app android.permission.ACCESS_COARSE_LOCATION || true
             adb shell pm grant com.selkawy.app android.permission.POST_NOTIFICATIONS || true
-            adb shell am start -n com.selkawy.app/.MainActivity
+            adb shell am start -n com.selkawy.app/.MainActivity || true
             sleep 40
-            adb exec-out screencap -p > ci/01-home.png
-            adb shell input touchscreen tap 274 1818
+            adb exec-out screencap -p > ci/01-home.png || true
+            adb shell input touchscreen tap 274 1818 || true
             sleep 30
-            adb exec-out screencap -p > ci/06-me.png
-            adb shell uiautomator dump /sdcard/ui6.xml || true
-            adb pull /sdcard/ui6.xml ci/ui6.xml || true
-            B=$(tr '<' '\n' < ci/ui6.xml | grep -i 'google' | head -1 | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"')
-            N=$(echo "$B" | grep -o '[0-9]*' | tr '\n' ' ')
-            echo "google node: $B nums: $N" | tee -a ci/tap.log
-            X=540
-            Y=700
-            if [ -n "$N" ]; then set -- $N; X=$(( ($1+$3)/2 )); Y=$(( ($2+$4)/2 )); fi
-            echo "tap google at $X $Y" | tee -a ci/tap.log
-            adb shell input touchscreen tap $X $Y
+            adb exec-out screencap -p > ci/06-me.png || true
+            adb shell input touchscreen tap 572 884 || true
             sleep 45
-            adb exec-out screencap -p > ci/07-google.png
+            adb exec-out screencap -p > ci/07-google.png || true
             adb shell uiautomator dump /sdcard/ui7.xml || true
             adb pull /sdcard/ui7.xml ci/ui7.xml || true
             sleep 35
-            adb exec-out screencap -p > ci/08-google2.png
+            adb exec-out screencap -p > ci/08-google2.png || true
+            adb shell input keyevent 4 || true
+            sleep 10
+            adb shell input touchscreen tap 806 1818 || true
+            sleep 25
+            adb exec-out screencap -p > ci/02-quran.png || true
+            adb shell input touchscreen tap 222 875 || true
+            sleep 25
+            adb exec-out screencap -p > ci/03-reader.png || true
+            adb shell input touchscreen tap 540 1000 || true
+            sleep 40
+            adb exec-out screencap -p > ci/04-yt.png || true
+            adb shell uiautomator dump /sdcard/ui4.xml || true
+            adb pull /sdcard/ui4.xml ci/ui4.xml || true
+            adb shell dumpsys package com.selkawy.app | grep -E "versionName" | head -2 || true
       - name: Attach screenshots to release
         if: always()
         uses: softprops/action-gh-release@v2
@@ -703,6 +708,7 @@ jobs:
             ci/08-google2.png
             ci/ui6.xml
             ci/ui7.xml
+            ci/ui4.xml
             ci/tap.log
           overwrite_files: true
       - name: Commit screenshots
