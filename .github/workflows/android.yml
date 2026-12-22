@@ -14,6 +14,220 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Patch site js
+        continue-on-error: true
+        run: |
+          python3 - <<'PYEOF'
+          #!/usr/bin/env python3
+          # -*- coding: utf-8 -*-
+          """Patch index.html: downloads wired to the MediaStore bridge + adhan permission card.
+          Idempotent: skips when the marker is already present."""
+          import sys
+
+          PATH = sys.argv[1] if len(sys.argv) > 1 else 'index.html'
+          MARK = '<!-- selkawy-dl-v2 -->'
+
+          s = open(PATH, encoding='utf-8').read()
+          if MARK in s:
+              print('already patched, nothing to do')
+              sys.exit(0)
+
+          orig = len(s)
+
+          def rep(old, new, count=1):
+              global s
+              n = s.count(old)
+              assert n == count, ('anchor count %d != %d: %r' % (n, count, old[:70]))
+              s = s.replace(old, new)
+
+          # 1) downloads screen id was wrong -> button did nothing
+          rep("""renderDownloads(); showScreen('screenDl');""",
+              """renderDownloads(); showScreen('screenDownloads');""")
+
+          # 2) rewire the whole download block to the bridge the APK really has
+          start = s.index('  function dlNative() {')
+          endmark = '  window.renderDownloads = renderDownloads;\n'
+          end = s.index(endmark) + len(endmark)
+          newblock = r"""  // ---------- التنزيلات (MediaStore bridge) ----------
+            function dlBridge() {
+              return (window.AndroidBridge && window.AndroidBridge.saveFile) ? window.AndroidBridge : null;
+            }
+            function dlNative() { return dlBridge(); }
+            function dlList() {
+              var out = [];
+              try {
+                if (window.AndroidBridge && window.AndroidBridge.listDownloads) {
+                  var raw = JSON.parse(window.AndroidBridge.listDownloads() || '[]');
+                  for (var i = 0; i < raw.length; i++) out.push({ name: raw[i].name, size: raw[i].size, uri: raw[i].uri, status: 8 });
+                }
+              } catch (e) {}
+              return out;
+            }
+            function dlFind(name) {
+              var l = dlList();
+              for (var i = 0; i < l.length; i++) if (l[i].name === name) return l[i];
+              return null;
+            }
+            function dlUrlFor(s) {
+              var a = (window.SELKAWY_AUDIO || {})[String(s.n)];
+              return a ? a.url : null;
+            }
+            function dlNameFor(s) { return 'selkawy-' + s.n + '.mp3'; }
+            function dlIsDone(s) { return !!dlFind(dlNameFor(s)); }
+            function dlPaint(btn, s) {
+              if (!btn) return;
+              btn.classList.remove('busy');
+              if (dlIsDone(s)) { btn.classList.add('done'); btn.textContent = '✓'; }
+              else { btn.classList.remove('done'); btn.textContent = '⤓'; }
+            }
+            function dlStart(n, btn) {
+              var s = (window.RECITATIONS || []).filter(function (x) { return x.n === n; })[0];
+              if (!s) return;
+              var nat = dlBridge();
+              if (!nat) { toast('التنزيل بيشتغل جوه تطبيق الأندرويد'); return; }
+              var name = dlNameFor(s);
+              if (dlIsDone(s)) { toast('السورة متحمّلة بالفعل'); dlPaint(btn, s); return; }
+              var url = dlUrlFor(s);
+              if (!url) { toast('مفيش ملف صوتي للسورة دي'); return; }
+              if (btn) { btn.classList.add('busy'); btn.textContent = '…'; }
+              toast('بيتنزّل: ' + s.name);
+              fetch(url).then(function (r) { return r.blob(); }).then(function (blob) {
+                var fr = new FileReader();
+                fr.onload = function () {
+                  var data = String(fr.result).split(',')[1];
+                  var res = '';
+                  try { res = String(nat.saveFile(name, 'audio/mpeg', data)); } catch (e) { res = 'err:' + e; }
+                  if (res.indexOf('ok:') === 0) {
+                    dlPaint(btn, s);
+                    toast('خلص التنزيل: ' + s.name);
+                    if (window.renderDownloads) window.renderDownloads();
+                  } else {
+                    if (btn) { btn.classList.remove('busy'); btn.textContent = '⤓'; }
+                    toast('فشل التنزيل — جرّب تاني');
+                  }
+                };
+                fr.readAsDataURL(blob);
+              }).catch(function () {
+                if (btn) { btn.classList.remove('busy'); btn.textContent = '⤓'; }
+                toast('فشل التنزيل — اتأكد من النت');
+              });
+            }
+            function dlDelete(name) {
+              var f = dlFind(name);
+              try {
+                if (f && window.AndroidBridge && window.AndroidBridge.deleteDownload) window.AndroidBridge.deleteDownload(f.uri);
+              } catch (e) {}
+              if (window.renderDownloads) window.renderDownloads();
+              Array.prototype.forEach.call(document.querySelectorAll('.dlbtn'), function (b) {
+                var nn = parseInt(b.getAttribute('data-dl'), 10);
+                var ss = (window.RECITATIONS || []).filter(function (x) { return x.n === nn; })[0];
+                if (ss) dlPaint(b, ss);
+              });
+              toast('اتمسح');
+            }
+            function renderDownloads() {
+              var box = document.getElementById('dlList');
+              if (!box) return;
+              var l = dlList();
+              var sub = document.getElementById('dlSub');
+              if (sub) sub.textContent = l.length ? (l.length + ' ملف محفوظ — تشتغل من غير نت') : 'مفيش تنزيلات لسه';
+              if (!l.length) {
+                box.innerHTML = '<div style="padding:calc(var(--u)*16);color:#9d9078">مفيش تنزيلات لسه. اضغط ⤓ جنب أي سورة في تاب القرآن.</div>';
+                return;
+              }
+              box.innerHTML = l.map(function (d) {
+                var label = String(d.name).replace(/^selkawy-/, 'سورة ').replace(/\.mp3$/, '');
+                var size = d.size ? (Math.round(d.size / 1048576 * 10) / 10 + ' ميجا') : '';
+                return '<div class="dlrow"><div><div class="dln">' + label + '</div>' +
+                  '<div class="dls">' + size + '</div></div>' +
+                  '<div class="row" style="gap:calc(var(--u)*8)">' +
+                  '<button data-play="' + d.name + '">تشغيل</button>' +
+                  '<button class="del" data-del="' + d.name + '">مسح</button></div></div>';
+              }).join('');
+              Array.prototype.forEach.call(box.querySelectorAll('[data-del]'), function (b) {
+                b.addEventListener('click', function () { dlDelete(b.getAttribute('data-del')); });
+              });
+              Array.prototype.forEach.call(box.querySelectorAll('[data-play]'), function (b) {
+                b.addEventListener('click', function () {
+                  var f = dlFind(b.getAttribute('data-play'));
+                  if (f && window.AndroidBridge && window.AndroidBridge.openDownload) window.AndroidBridge.openDownload(f.uri);
+                  else toast('مش قادر أشغّل');
+                });
+              });
+            }
+            window.renderDownloads = renderDownloads;
+          """
+          s = s[:start] + newblock + s[end:]
+
+          # 3) adhan permissions card on the "حسابي" screen
+          rep("""    <div id="meBox"></div>""",
+              """    <div id="meBox"></div>
+              <!-- selkawy-dl-v2 -->
+              <div class="card" id="adhanPermCard" style="margin:calc(var(--u)*16) calc(var(--u)*22);padding:calc(var(--u)*18)">
+                <h3 class="gold" style="margin:0 0 calc(var(--u)*6);font-size:calc(var(--u)*22)">الأذان في الخلفية</h3>
+                <p class="small mut" id="adhanPermState" style="margin:0 0 calc(var(--u)*12)">علشان الأذان يشتغل والتطبيق مقفول، التطبيق محتاج صلاحية الإشعارات والمنبه الدقيق.</p>
+                <button class="btnGold" id="adhanPermBtn" style="width:100%">ظبط صلاحيات الأذان</button>
+                <button class="btnGhost" id="adhanTestBtn" style="width:100%;margin-top:calc(var(--u)*10)">جرّب الأذان بعد دقيقتين</button>
+              </div>""")
+
+          # 4) wiring for the card
+          rep("""</body>""",
+              """<script>
+          (function () {
+            function state() {
+              var el = document.getElementById('adhanPermState');
+              if (!el || !window.AndroidBridge || !window.AndroidBridge.permissionState) return;
+              try {
+                var p = JSON.parse(window.AndroidBridge.permissionState());
+                var bad = [];
+                if (!p.notif) bad.push('الإشعارات');
+                if (!p.exact) bad.push('المنبه الدقيق');
+                if (!p.battery) bad.push('التشغيل في الخلفية');
+                el.textContent = bad.length ? ('محتاج تفعّل: ' + bad.join(' + ')) : 'تمام — الأذان هيشتغل والتطبيق مقفول.';
+              } catch (e) {}
+            }
+            function wire() {
+              var card = document.getElementById('adhanPermCard');
+              var btn = document.getElementById('adhanPermBtn');
+              var tb = document.getElementById('adhanTestBtn');
+              if (!card || !btn) return;
+              if (!window.AndroidBridge || !window.AndroidBridge.openPermissionSettings) { card.style.display = 'none'; return; }
+              btn.addEventListener('click', function () { try { window.AndroidBridge.openPermissionSettings(); } catch (e) {} });
+              if (tb) {
+                if (!window.AndroidBridge.testAdhan) tb.style.display = 'none';
+                else tb.addEventListener('click', function () {
+                  try { window.AndroidBridge.testAdhan(120); } catch (e) {}
+                  toast('هيشتغل بعد دقيقتين — اقفل التطبيق واستنى');
+                });
+              }
+              state();
+            }
+            document.addEventListener('DOMContentLoaded', wire);
+            setTimeout(wire, 400);
+            document.addEventListener('click', function (e) {
+              var t = e.target;
+              if (t && t.getAttribute && t.getAttribute('data-tab') === 'me') setTimeout(state, 300);
+            }, true);
+            setInterval(state, 8000);
+          })();
+          </script>
+          </body>""")
+
+          open(PATH, 'w', encoding='utf-8').write(s)
+          print('patched', orig, '->', len(s))
+
+          PYEOF
+          if git diff --quiet index.html; then
+            echo "no site change"
+          else
+            git config user.name ci
+            git config user.email ci@users.noreply.github.com
+            git add index.html
+            git commit -m "site: download bridge + adhan permission UI [skip ci]"
+            git push origin HEAD:main || true
+          fi
+
+
       - name: Write project files
         run: |
           set -e
@@ -55,8 +269,8 @@ jobs:
                   applicationId = "com.selkawy.app"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 9
-                  versionName = "1.0.7"
+                  versionCode = 10
+                  versionName = "1.0.8"
               }
 
               signingConfigs {
@@ -160,6 +374,8 @@ jobs:
           import android.os.Bundle
           import android.os.PowerManager
           import android.provider.Settings
+          import android.util.Log
+          import android.webkit.GeolocationPermissions
           import android.webkit.JavascriptInterface
           import android.webkit.WebChromeClient
           import android.webkit.WebResourceRequest
@@ -220,6 +436,11 @@ jobs:
                   web.settings.javaScriptCanOpenWindowsAutomatically = true
                   web.settings.setSupportMultipleWindows(true)
                   web.webChromeClient = object : WebChromeClient() {
+                      override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
+                          callback.invoke(origin, true, false)
+                      }
+
+                      override fun onCreateWindow
                       override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message): Boolean {
                           val popup = WebView(this@MainActivity)
                           popup.settings.javaScriptEnabled = true
@@ -244,20 +465,130 @@ jobs:
                   web.addJavascriptInterface(Bridge(), "AndroidBridge")
                   web.loadUrl("https://mohamedhamda070-cell.github.io/selkawy_app/")
 
-                  askPermissions()
+                  setupPermissionsOnce()
+                  handleIntent(intent)
                   AdhanScheduler.ensureChannel(this)
                   AdhanScheduler.rescheduleFromPrefs(this)
               }
 
-              private fun askPermissions() {
-                  val wanted = mutableListOf<String>()
-                  if (Build.VERSION.SDK_INT >= 33 &&
-                      checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED
-                  ) wanted += "android.permission.POST_NOTIFICATIONS"
-                  if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED)
-                      wanted += android.Manifest.permission.ACCESS_FINE_LOCATION
-                  if (wanted.isNotEmpty() && Build.VERSION.SDK_INT >= 23)
-                      requestPermissions(wanted.toTypedArray(), 10)
+              private var pendingStep = -1
+
+              private fun prefs() = getSharedPreferences("app_prefs", MODE_PRIVATE)
+
+              private fun needsLocation(): Boolean =
+                  checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+
+              private fun needsNotif(): Boolean = Build.VERSION.SDK_INT >= 33 &&
+                  checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED
+
+              private fun needsExact(): Boolean {
+                  if (Build.VERSION.SDK_INT < 31) return false
+                  val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                  return !am.canScheduleExactAlarms()
+              }
+
+              private fun needsBattery(): Boolean {
+                  val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                  return !pm.isIgnoringBatteryOptimizations(packageName)
+              }
+
+              private fun setupPermissionsOnce() {
+                  if (prefs().getBoolean("perm_flow_done", false)) {
+                      Log.i("SelkawyPerm", "flow already done")
+                      return
+                  }
+                  web.postDelayed({ runPermStep(0) }, 1800)
+              }
+
+              private fun ask(title: String, msg: String, run: () -> Unit) {
+                  try {
+                      android.app.AlertDialog.Builder(this)
+                          .setTitle(title)
+                          .setMessage(msg)
+                          .setCancelable(false)
+                          .setPositiveButton("سماح") { d, _ -> d.dismiss(); run() }
+                          .setNegativeButton("بعدين") { d, _ -> d.dismiss(); finishPermFlow("skipped") }
+                          .show()
+                  } catch (e: Exception) {
+                      Log.e("SelkawyPerm", "dialog failed: " + e.message)
+                      run()
+                  }
+              }
+
+              private fun finishPermFlow(why: String) {
+                  pendingStep = -1
+                  prefs().edit().putBoolean("perm_flow_done", true).apply()
+                  Log.i("SelkawyPerm", "flow finished " + why +
+                      " loc=" + (!needsLocation()) + " notif=" + (!needsNotif()) +
+                      " exact=" + (!needsExact()) + " battery=" + (!needsBattery()))
+                  AdhanScheduler.rescheduleFromPrefs(this)
+              }
+
+              private fun runPermStep(from: Int) {
+                  Log.i("SelkawyPerm", "step " + from + " loc=" + needsLocation() + " notif=" + needsNotif() +
+                      " exact=" + needsExact() + " battery=" + needsBattery())
+                  if (from <= 0 && needsLocation()) {
+                      ask("مواقيت الصلاة", "علشان المواقيت تظبط على مكانك، اضغط سماح.", {
+                          pendingStep = 0
+                          requestPermissions(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION), 10)
+                      })
+                      return
+                  }
+                  if (from <= 1 && needsNotif()) {
+                      ask("إشعارات الأذان", "علشان الأذان يشتغل والتطبيق مقفول، اضغط سماح.", {
+                          pendingStep = 1
+                          requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 11)
+                      })
+                      return
+                  }
+                  if (from <= 2 && needsExact()) {
+                      ask("منبه الأذان الدقيق", "علشان الأذان ييجي في وقته بالظبط، اضغط سماح.", {
+                          pendingStep = 2
+                          try {
+                              startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + packageName)))
+                          } catch (e: Exception) { pendingStep = -1 }
+                      })
+                      return
+                  }
+                  if (from <= 3 && needsBattery()) {
+                      ask("الأذان في الخلفية", "علشان الأذان يشتغل والتطبيق مقفول، اضغط سماح.", {
+                          pendingStep = 3
+                          try {
+                              startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + packageName)))
+                          } catch (e: Exception) { pendingStep = -1 }
+                      })
+                      return
+                  }
+                  finishPermFlow("ok")
+              }
+
+              override fun onResume() {
+                  super.onResume()
+                  if (pendingStep >= 0) {
+                      val st = pendingStep
+                      pendingStep = -1
+                      Log.i("SelkawyPerm", "resumed after step " + st)
+                      runPermStep(st + 1)
+                  }
+              }
+
+              override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+                  super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+                  if ((requestCode == 10 || requestCode == 11) && pendingStep >= 0) {
+                      val st = pendingStep
+                      pendingStep = -1
+                      Log.i("SelkawyPerm", "permission answer " + requestCode)
+                      runPermStep(st + 1)
+                  }
+              }
+
+              private fun handleIntent(i: Intent?) {
+                  if (i == null) return
+                  if (i.action == "com.selkawy.app.TEST_ADHAN") {
+                      val secs = try { (i.getStringExtra("secs") ?: "120").toInt() } catch (e: Exception) { 120 }
+                      AdhanScheduler.scheduleTest(this, secs)
+                      Log.i("SelkawyPerm", "test adhan requested in " + secs + "s")
+                  }
               }
 
               @Deprecated("Deprecated in Java")
@@ -408,6 +739,30 @@ jobs:
                   }
 
                   @JavascriptInterface
+                  fun openPermissionSettings() {
+                      runOnUiThread {
+                          prefs().edit().putBoolean("perm_flow_done", false).apply()
+                          pendingStep = -1
+                          runPermStep(0)
+                      }
+                  }
+
+                  @JavascriptInterface
+                  fun permissionState(): String {
+                      val o = JSONObject()
+                      o.put("location", !needsLocation())
+                      o.put("notif", !needsNotif())
+                      o.put("exact", !needsExact())
+                      o.put("battery", !needsBattery())
+                      return o.toString()
+                  }
+
+                  @JavascriptInterface
+                  fun testAdhan(secs: Int) {
+                      runOnUiThread { AdhanScheduler.scheduleTest(this@MainActivity, secs) }
+                  }
+
+                  @JavascriptInterface
                   fun toast(msg: String) {
                       runOnUiThread { Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show() }
                   }
@@ -431,6 +786,7 @@ jobs:
           import android.net.Uri
           import android.os.Build
           import android.os.IBinder
+          import android.os.PowerManager
           import android.util.Log
           import java.util.Calendar
           
@@ -511,7 +867,11 @@ jobs:
                           Log.w(TAG, "exact alarm not permitted, using inexact for " + key)
                           am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
                       } else {
-                          am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+                          try {
+                              am.setAlarmClock(AlarmManager.AlarmClockInfo(cal.timeInMillis, null), pi)
+                          } catch (e: Exception) {
+                              am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+                          }
                       }
                       Log.i(TAG, "scheduled " + key + " at " + cal.time)
                   } catch (e: Exception) {
@@ -547,6 +907,29 @@ jobs:
                   }
               }
           
+              fun scheduleTest(ctx: Context, secs: Int) {
+                  val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                  val at = System.currentTimeMillis() + secs.toLong() * 1000L
+                  val intent = Intent(ctx, AdhanReceiver::class.java).apply {
+                      action = "com.selkawy.app.ADHAN"
+                      putExtra("prayer", "dhuhr")
+                  }
+                  val pi = PendingIntent.getBroadcast(
+                      ctx, 909, intent,
+                      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                  )
+                  try {
+                      if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
+                          am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+                      } else {
+                          am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+                      }
+                      Log.i(TAG, "test alarm scheduled in " + secs + "s")
+                  } catch (e: Exception) {
+                      Log.e(TAG, "test alarm failed: " + e.message)
+                  }
+              }
+
               fun rescheduleFromPrefs(ctx: Context) {
                   val t = load(ctx)
                   if (t.isNotEmpty()) scheduleAll(ctx, t)
@@ -615,6 +998,7 @@ jobs:
                               .build()
                           val mp = MediaPlayer()
                           mp.setAudioAttributes(attrs)
+                          mp.setWakeMode(this@AdhanService, PowerManager.PARTIAL_WAKE_LOCK)
                           val afd = resources.openRawResourceFd(R.raw.adhan)
                           mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
                           afd.close()
@@ -713,50 +1097,147 @@ jobs:
       - name: Emulator check
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: 34
           target: google_apis
           arch: x86_64
           profile: pixel_5
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
           script: |
             mkdir -p ci
+            cat > ci/tap.py <<'PYEOF'
+            import re, subprocess, sys, time
+
+            PAT = {
+                'explain': re.compile(r'^\u0633\u0645\u0627\u062d$'),
+                'allow': re.compile(r'^(Allow|ALLOW|Allow all|While using the app|OK|Got it)$'),
+                'toggle': re.compile(r'alarm|reminder', re.I),
+            }
+
+
+            def dump():
+                subprocess.run(['adb', 'shell', 'uiautomator', 'dump', '/sdcard/ui.xml'], capture_output=True, text=True)
+                return subprocess.run(['adb', 'shell', 'cat', '/sdcard/ui.xml'], capture_output=True, text=True).stdout
+
+
+            def nodes(x):
+                for m in re.finditer(r'<node[^>]*>', x):
+                    tag = m.group(0)
+                    t = re.search(r' text="([^"]*)"', tag)
+                    d = re.search(r' content-desc="([^"]*)"', tag)
+                    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+                    c = re.search(r'checkable="(\w+)" checked="(\w+)"', tag)
+                    if not b:
+                        continue
+                    label = ((t.group(1) if t else '') + ' ' + (d.group(1) if d else '')).strip()
+                    yield label, tuple(int(v) for v in b.groups()), (c.groups() if c else None)
+
+
+            key = sys.argv[1]
+            limit = float(sys.argv[2]) if len(sys.argv) > 2 else 20.0
+            end = time.time() + limit
+            while time.time() < end:
+                page = dump()
+                hit = None
+                for label, box, chk in nodes(page):
+                    if PAT[key].search(label):
+                        hit = (label, box)
+                        break
+                    if key == 'toggle' and chk and chk[0] == 'true' and chk[1] == 'false':
+                        hit = (label, box)
+                        break
+                if hit:
+                    x1, y1, x2, y2 = hit[1]
+                    subprocess.run(['adb', 'shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2)])
+                    print('tapped', repr(hit[0]))
+                    sys.exit(0)
+                time.sleep(2)
+            print('not found', key)
+            sys.exit(1)
+
+            PYEOF
+            adb uninstall com.selkawy.app || true
             adb install -r selkawy.apk || true
-            adb shell pm grant com.selkawy.app android.permission.ACCESS_FINE_LOCATION || true
-            adb shell pm grant com.selkawy.app android.permission.POST_NOTIFICATIONS || true
-            adb shell am start -n com.selkawy.app/.MainActivity || true
-            sleep 45
-            adb exec-out screencap -p > ci/01-home.png || true
-            adb shell dumpsys alarm | grep -i -A2 selkawy > ci/alarms-before.txt || true
-            adb root || true
-            sleep 4
-            adb shell date 12221459002026.00 || true
-            adb shell date || true
-            adb shell input keyevent KEYCODE_HOME || true
             adb logcat -c || true
-            sleep 110
-            adb logcat -d -s SelkawyAdhan:V AndroidRuntime:E ActivityManager:I MediaPlayer:I AudioService:I > ci/logcat.txt || true
-            adb shell dumpsys activity services com.selkawy.app > ci/services.txt || true
-            adb shell dumpsys audio | grep -i -E "player|started|state" | head -30 > ci/audio.txt || true
+            adb shell am start -n com.selkawy.app/.MainActivity || true
+            sleep 14
+            adb exec-out screencap -p > ci/20-perm-1.png || true
+            adb shell uiautomator dump /sdcard/u1.xml >/dev/null 2>&1 || true
+            adb shell cat /sdcard/u1.xml > ci/ui-1.xml || true
+            python3 ci/tap.py explain 25 || true
+            sleep 6
+            adb exec-out screencap -p > ci/21-perm-2.png || true
+            python3 ci/tap.py allow 20 || true
+            sleep 4
+            python3 ci/tap.py allow 12 || true
+            sleep 6
+            adb exec-out screencap -p > ci/22-perm-3.png || true
+            adb shell uiautomator dump /sdcard/u2.xml >/dev/null 2>&1 || true
+            adb shell cat /sdcard/u2.xml > ci/ui-2.xml || true
+            python3 ci/tap.py explain 20 || true
+            sleep 6
+            adb exec-out screencap -p > ci/23-perm-4.png || true
+            python3 ci/tap.py allow 20 || true
+            sleep 6
+            adb exec-out screencap -p > ci/24-perm-5.png || true
+            python3 ci/tap.py explain 15 || true
+            sleep 5
+            adb exec-out screencap -p > ci/25-perm-6.png || true
+            python3 ci/tap.py allow 15 || true
+            sleep 3
+            adb shell input keyevent KEYCODE_BACK || true
+            sleep 6
+            adb exec-out screencap -p > ci/26-after-perms.png || true
+            adb logcat -d -s SelkawyPerm:V > ci/perm-log.txt || true
+            adb shell dumpsys package com.selkawy.app | grep -i -E "POST_NOTIFICATIONS|ACCESS_FINE_LOCATION" > ci/perm-state.txt || true
+            adb shell dumpsys deviceidle whitelist | grep -i selkawy >> ci/perm-state.txt || true
+            adb shell dumpsys alarm | grep -i -A3 selkawy > ci/alarms-before.txt || true
+            adb shell am start -n com.selkawy.app/.MainActivity -a com.selkawy.app.TEST_ADHAN -e secs 75 || true
+            sleep 6
+            adb shell input keyevent KEYCODE_HOME || true
+            sleep 3
+            adb shell am kill com.selkawy.app || true
+            adb shell dumpsys activity processes | grep -i selkawy > ci/proc-after-kill.txt || true
+            adb logcat -c || true
+            sleep 85
+            adb exec-out screencap -p > ci/30-adhan-shot.png || true
+            adb logcat -d -s SelkawyAdhan:V AndroidRuntime:E ActivityManager:I MediaPlayer:I AudioTrack:I > ci/adhan-log.txt || true
+            adb shell dumpsys activity services com.selkawy.app > ci/adhan-services.txt || true
+            adb shell dumpsys audio | grep -i -E "player|state|focus" | head -40 > ci/adhan-audio.txt || true
+            adb shell dumpsys notification --noredact | grep -i -B2 -A10 "selkawy" > ci/adhan-notif.txt || true
             adb shell cmd statusbar expand-notifications || true
             sleep 5
-            adb exec-out screencap -p > ci/09-notif.png || true
+            adb exec-out screencap -p > ci/31-adhan-notif.png || true
             adb shell cmd statusbar collapse || true
-            adb shell dumpsys alarm | grep -i -A2 selkawy > ci/alarms-after.txt || true
+            adb shell dumpsys alarm | grep -i -A3 selkawy > ci/alarms-after.txt || true
+            for f in ci/20-perm-1.png ci/21-perm-2.png ci/22-perm-3.png ci/23-perm-4.png ci/24-perm-5.png ci/25-perm-6.png ci/26-after-perms.png ci/30-adhan-shot.png ci/31-adhan-notif.png ci/perm-log.txt ci/perm-state.txt ci/adhan-log.txt ci/adhan-services.txt ci/adhan-audio.txt ci/adhan-notif.txt ci/alarms-before.txt ci/alarms-after.txt ci/proc-after-kill.txt ci/ui-1.xml ci/ui-2.xml; do [ -s "$f" ] || echo "missing" > "$f"; done
       - name: Attach screenshots to release
         if: always()
+        continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
           files: |
-            ci/01-home.png
-            ci/09-notif.png
-            ci/logcat.txt
-            ci/services.txt
-            ci/audio.txt
+            ci/20-perm-1.png
+            ci/21-perm-2.png
+            ci/22-perm-3.png
+            ci/23-perm-4.png
+            ci/24-perm-5.png
+            ci/25-perm-6.png
+            ci/26-after-perms.png
+            ci/30-adhan-shot.png
+            ci/31-adhan-notif.png
+            ci/perm-log.txt
+            ci/perm-state.txt
+            ci/adhan-log.txt
+            ci/adhan-services.txt
+            ci/adhan-audio.txt
+            ci/adhan-notif.txt
             ci/alarms-before.txt
             ci/alarms-after.txt
-            ci/tap.log
+            ci/proc-after-kill.txt
+            ci/ui-1.xml
+            ci/ui-2.xml
           overwrite_files: true
       - name: Commit screenshots
         if: always()
