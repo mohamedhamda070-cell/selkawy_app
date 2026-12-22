@@ -647,19 +647,25 @@ jobs:
             adb exec-out screencap -p > ci/01-home.png
             adb shell uiautomator dump /sdcard/ui1.xml || true
             adb pull /sdcard/ui1.xml ci/ui1.xml || true
-            W=$(python3 -c "import struct;d=open('ci/01-home.png','rb').read(33);print(struct.unpack('>I',d[16:20])[0])")
-            H=$(python3 -c "import struct;d=open('ci/01-home.png','rb').read(33);print(struct.unpack('>I',d[20:24])[0])")
-            echo "screen $W x $H"
+            adb shell wm size | tee -a ci/tap.log
+            adb shell wm density | tee -a ci/tap.log
+            file ci/01-home.png | tee -a ci/tap.log
+            W=$(adb shell wm size | tr -d '\r' | awk -Fx '{print $1}' | awk -F': ' '{print $2}')
+            H=$(adb shell wm size | tr -d '\r' | awk -Fx '{print $2}')
+            echo "screen $W x $H" | tee -a ci/tap.log
+            echo "tap $((W*75/100)) $((H*79/100))" | tee -a ci/tap.log
             adb shell input tap $((W*75/100)) $((H*79/100))
             sleep 7
             adb exec-out screencap -p > ci/02-quran.png
             adb shell uiautomator dump /sdcard/ui2.xml || true
             adb pull /sdcard/ui2.xml ci/ui2.xml || true
+            echo "tap $((W*62/100)) $((H*32/100))" | tee -a ci/tap.log
             adb shell input tap $((W*62/100)) $((H*32/100))
             sleep 7
             adb exec-out screencap -p > ci/03-reader.png
             adb shell uiautomator dump /sdcard/ui3.xml || true
             adb pull /sdcard/ui3.xml ci/ui3.xml || true
+            echo "tap $((W*50/100)) $((H*45/100))" | tee -a ci/tap.log
             adb shell input tap $((W*50/100)) $((H*45/100))
             sleep 20
             adb exec-out screencap -p > ci/04-yt.png
@@ -679,6 +685,8 @@ jobs:
             ci/03-reader.png
             ci/04-yt.png
             ci/05-yt2.png
+            ci/ui2.xml
+            ci/ui3.xml
             ci/tap.log
           overwrite_files: true
       - name: Commit screenshots
