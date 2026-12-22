@@ -55,8 +55,8 @@ jobs:
                   applicationId = "com.selkawy.app"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 10
-                  versionName = "1.0.8"
+                  versionCode = 9
+                  versionName = "1.0.7"
               }
 
               signingConfigs {
@@ -193,19 +193,7 @@ jobs:
                       override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                           val u = request.url
                           if (u.host != "appassets.androidplatform.net") return null
-                          val rawPath = u.path ?: "/"
-                          if (rawPath.startsWith("/downloads/")) {
-                              val dlName = rawPath.removePrefix("/downloads/")
-                              val dlDir = this@MainActivity.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS)
-                              val dlFile = java.io.File(dlDir, dlName)
-                              if (dlFile.exists()) {
-                                  val dlStream = java.io.FileInputStream(dlFile)
-                                  val dlMime = if (dlName.endsWith(".mp3")) "audio/mpeg" else "application/octet-stream"
-                                  return WebResourceResponse(dlMime, null, dlStream)
-                              }
-                              return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", HashMap(), null)
-                          }
-                          var path = rawPath.removePrefix("/assets/")
+                          var path = (u.path ?: "/").removePrefix("/assets/")
                           if (path.isEmpty() || path.endsWith("/")) path += "index.html"
                           val mime = when {
                               path.endsWith(".html") -> "text/html"
@@ -347,66 +335,6 @@ jobs:
                                   startActivity(Intent(Settings.ACTION_SETTINGS))
                               }
                           }
-                      }
-                  }
-
-                  @JavascriptInterface
-                  fun download(url: String, name: String): String {
-                      return try {
-                          val dm = this@MainActivity.getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
-                          val req = android.app.DownloadManager.Request(android.net.Uri.parse(url))
-                          req.setTitle(name)
-                          req.setDescription("سلكاوي مصر")
-                          req.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                          req.setDestinationInExternalFilesDir(this@MainActivity, android.os.Environment.DIRECTORY_DOWNLOADS, name)
-                          val id = dm.enqueue(req)
-                          "id:" + id
-                      } catch (e: Exception) {
-                          "err:" + (e.message ?: "unknown")
-                      }
-                  }
-
-                  @JavascriptInterface
-                  fun downloadsJson(): String {
-                      val arr = org.json.JSONArray()
-                      try {
-                          val dm = this@MainActivity.getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
-                          val cur = dm.query(android.app.DownloadManager.Query())
-                          if (cur != null) {
-                              while (cur.moveToNext()) {
-                                  val o = org.json.JSONObject()
-                                  o.put("name", cur.getString(cur.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_TITLE)))
-                                  o.put("status", cur.getInt(cur.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_STATUS)))
-                                  o.put("done", cur.getLong(cur.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)))
-                                  o.put("total", cur.getLong(cur.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_TOTAL_SIZE_BYTES)))
-                                  arr.put(o)
-                              }
-                              cur.close()
-                          }
-                      } catch (e: Exception) {
-                      }
-                      return arr.toString()
-                  }
-
-                  @JavascriptInterface
-                  fun deleteDownload(name: String) {
-                      try {
-                          val dm = this@MainActivity.getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
-                          val cur = dm.query(android.app.DownloadManager.Query())
-                          if (cur != null) {
-                              while (cur.moveToNext()) {
-                                  val t = cur.getString(cur.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_TITLE))
-                                  if (t == name) {
-                                      val id = cur.getLong(cur.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_ID))
-                                      dm.remove(id)
-                                  }
-                              }
-                              cur.close()
-                          }
-                          val dlDir = this@MainActivity.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS)
-                          val dlFile = java.io.File(dlDir, name)
-                          if (dlFile.exists()) dlFile.delete()
-                      } catch (e: Exception) {
                       }
                   }
 
@@ -806,38 +734,15 @@ jobs:
             adb logcat -c || true
             adb shell am broadcast -n com.selkawy.app/.AdhanReceiver -a com.selkawy.app.ADHAN --es prayer dhuhr --ei minutes 900 || true
             sleep 15
-            adb logcat -d -s SelkawyAdhan:V AndroidRuntime:E ActivityManager:I > ci/logcat.txt || true
+            adb logcat -d -s SelkawyAdhan:V AndroidRuntime:E ActivityManager:I MediaPlayer:I > ci/logcat.txt || true
             adb shell dumpsys activity services com.selkawy.app > ci/services.txt || true
             adb shell dumpsys audio > ci/audio.txt || true
+            adb shell dumpsys notification --noredact | grep -i -B2 -A6 selkawy > ci/notif.txt || true
             adb shell cmd statusbar expand-notifications || true
             sleep 4
             adb exec-out screencap -p > ci/09-notif.png || true
             adb shell cmd statusbar collapse || true
-            adb shell am start -n com.selkawy.app/.MainActivity || true
-            sleep 30
-            adb shell input touchscreen tap 806 1818 || true
-            sleep 30
-            adb exec-out screencap -p > ci/02-quran.png || true
-            adb shell uiautomator dump /sdcard/ui2.xml || true
-            adb pull /sdcard/ui2.xml ci/ui2.xml || true
-            B=$(tr '<' '\n' < ci/ui2.xml | grep -o 'content-desc="تنزيل"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1 | grep -o 'bounds="[^"]*"') || true
-            N=$(echo "$B" | grep -o '[0-9]*' | tr '\n' ' ') || true
-            X=90
-            Y=800
-            if [ -n "$N" ]; then set -- $N; X=$(( ($1+$3)/2 )); Y=$(( ($2+$4)/2 )); fi
-            echo "download button at $X $Y (raw: $B)" | tee -a ci/tap.log
-            adb shell input touchscreen tap $X $Y || true
-            sleep 40
-            adb exec-out screencap -p > ci/10-downloading.png || true
-            adb shell uiautomator dump /sdcard/ui3.xml || true
-            adb pull /sdcard/ui3.xml ci/ui3.xml || true
-            adb shell run-as com.selkawy.app ls -l files 2>/dev/null > ci/files.txt || true
-            adb shell ls -l /sdcard/Android/data/com.selkawy.app/files/Download > ci/files2.txt || true
-            sleep 30
-            adb exec-out screencap -p > ci/11-downloaded.png || true
-            adb shell input touchscreen tap 968 340 || true
-            sleep 25
-            adb exec-out screencap -p > ci/12-dltab.png || true
+            adb shell dumpsys alarm | grep -i -A3 selkawy > ci/alarms-after.txt || true
       - name: Attach screenshots to release
         if: always()
         uses: softprops/action-gh-release@v2
@@ -846,18 +751,12 @@ jobs:
           files: |
             ci/01-home.png
             ci/09-notif.png
-            ci/02-quran.png
-            ci/10-downloading.png
-            ci/11-downloaded.png
-            ci/12-dltab.png
             ci/logcat.txt
             ci/services.txt
             ci/audio.txt
+            ci/notif.txt
             ci/alarms-before.txt
-            ci/ui2.xml
-            ci/ui3.xml
-            ci/files.txt
-            ci/files2.txt
+            ci/alarms-after.txt
             ci/tap.log
           overwrite_files: true
       - name: Commit screenshots
