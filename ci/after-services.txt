@@ -1,0 +1,48 @@
+ACTIVITY MANAGER SERVICES (dumpsys activity services)
+  User 0 active services:
+  * ServiceRecord{245115f u0 com.selkawy.app/.AdhanService}
+    intent={cmp=com.selkawy.app/.AdhanService}
+    packageName=com.selkawy.app
+    processName=com.selkawy.app
+    baseDir=/data/app/~~-rvU3IouQ7WRsCva3g70Yw==/com.selkawy.app-Pj1fnTFA7P7yAz1ITjPs4A==/base.apk
+    dataDir=/data/user/0/com.selkawy.app
+    app=ProcessRecord{3f592bd 3358:com.selkawy.app/u0a130}
+    allowWhileInUsePermissionInFgs=true
+    recentCallingPackage=com.selkawy.app
+    isForeground=true foregroundId=7 foregroundNoti=Notification(channel=adhan_channel shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x62 color=0x00000000 category=alarm vis=PRIVATE)
+    createTime=-40s494ms startingBgTimeout=--
+    lastActivity=-14s283ms restartTime=-40s494ms createdFromFg=false
+    startRequested=true delayedStop=false stopIfKilled=true callStart=true lastStartId=2
+
+  * ServiceRecord{584f5d9 u0 com.selkawy.app/org.chromium.content.app.SandboxedProcessService0:0}
+    intent={cmp=com.selkawy.app/org.chromium.content.app.SandboxedProcessService0:0}
+    packageName=com.selkawy.app
+    processName=com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+    baseDir=/product/app/webview/webview.apk
+    dataDir=/data/user/0/com.android.webview
+    app=ProcessRecord{c98cc90 3452:com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a130i1}
+    isolatedProc=ProcessRecord{c98cc90 3452:com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a130i1}
+    allowWhileInUsePermissionInFgs=true
+    recentCallingPackage=com.selkawy.app
+    createTime=-14s360ms startingBgTimeout=--
+    lastActivity=-13s962ms restartTime=-14s254ms createdFromFg=true
+    Bindings:
+    * IntentBindRecord{ca7bd95 CREATE}:
+      intent={cmp=com.selkawy.app/org.chromium.content.app.SandboxedProcessService0:0}
+      binder=android.os.BinderProxy@56d4eaa
+      requested=true received=true hasBound=true doRebind=false
+      * Client AppBindRecord{efe7a9b ProcessRecord{3f592bd 3358:com.selkawy.app/u0a130}}
+        Per-process Connections:
+          ConnectionRecord{79689af u0 CR WPRI com.selkawy.app/org.chromium.content.app.SandboxedProcessService0:0:@cb69d8e}
+          ConnectionRecord{8be8711 u0 CR IMP com.selkawy.app/org.chromium.content.app.SandboxedProcessService0:0:@ee88b38}
+    All Connections:
+      ConnectionRecord{79689af u0 CR WPRI com.selkawy.app/org.chromium.content.app.SandboxedProcessService0:0:@cb69d8e}
+      ConnectionRecord{8be8711 u0 CR IMP com.selkawy.app/org.chromium.content.app.SandboxedProcessService0:0:@ee88b38}
+
+  Connection bindings to services:
+  * ConnectionRecord{79689af u0 CR WPRI com.selkawy.app/org.chromium.content.app.SandboxedProcessService0:0:@cb69d8e}
+    binding=AppBindRecord{efe7a9b com.selkawy.app/org.chromium.content.app.SandboxedProcessService0:0:com.selkawy.app}
+    conn=android.os.BinderProxy@cb69d8e flags=0x80000021
+  * ConnectionRecord{8be8711 u0 CR IMP com.selkawy.app/org.chromium.content.app.SandboxedProcessService0:0:@ee88b38}
+    binding=AppBindRecord{efe7a9b com.selkawy.app/org.chromium.content.app.SandboxedProcessService0:0:com.selkawy.app}
+    conn=android.os.BinderProxy@ee88b38 flags=0x80000041

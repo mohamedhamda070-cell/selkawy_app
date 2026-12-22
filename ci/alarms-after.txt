@@ -1,0 +1,82 @@
+      com.selkawy.app
+      com.android.theme.icon_pack.circular.themepicker
+      com.android.internal.emulation.pixel_4a
+      com.android.timezone.updater
+--
+    RTC_WAKEUP #0: Alarm{bbf2b7e type 0 when 1797951600000 com.selkawy.app}
+      tag=*walarm*:com.selkawy.app.ADHAN
+      type=0 expectedWhenElapsed=+1h18m35s444ms expectedMaxWhenElapsed=+1h18m35s444ms whenElapsed=+1h18m35s444ms maxWhenElapsed=+1h18m35s444ms when=2026-12-22 15:00:00.000
+      window=0 repeatInterval=0 count=0 flags=0x3
+      Alarm clock:
+--
+      operation=PendingIntent{11a18df: PendingIntentRecord{da13b52 com.selkawy.app broadcastIntent}}
+Batch{72ab92c num=1 start=7219715 end=12574715}:
+    ELAPSED_WAKEUP #0: Alarm{690bf20 type 2 when 7219715 android}
+      tag=*walarm*:*job.deadline*
+--
+    RTC_WAKEUP #0: Alarm{d9e818a type 0 when 1797956580000 com.selkawy.app}
+      tag=*walarm*:com.selkawy.app.ADHAN
+      type=0 expectedWhenElapsed=+2h41m35s444ms expectedMaxWhenElapsed=+2h41m35s444ms whenElapsed=+2h41m35s444ms maxWhenElapsed=+2h41m35s444ms when=2026-12-22 16:23:00.000
+      window=0 repeatInterval=0 count=0 flags=0x3
+      Alarm clock:
+--
+      operation=PendingIntent{2b163fb: PendingIntentRecord{7092195 com.selkawy.app broadcastIntent}}
+Batch{1203c18 num=2 start=21600000 end=25968375}:
+    ELAPSED_WAKEUP #1: Alarm{f187e9b type 2 when 21600000 com.android.providers.calendar}
+      tag=*walarm*:com.android.providers.calendar.intent.CalendarProvider2
+--
+    RTC_WAKEUP #0: Alarm{8f322a9 type 0 when 1797995640000 com.selkawy.app}
+      tag=*walarm*:com.selkawy.app.ADHAN
+      type=0 expectedWhenElapsed=+13h32m35s444ms expectedMaxWhenElapsed=+13h32m35s444ms whenElapsed=+13h32m35s444ms maxWhenElapsed=+13h32m35s444ms when=2026-12-23 03:14:00.000
+      window=0 repeatInterval=0 count=0 flags=0x3
+      Alarm clock:
+--
+      operation=PendingIntent{bcb702e: PendingIntentRecord{9ca4d80 com.selkawy.app broadcastIntent}}
+Batch{360f7cf num=1 start=73033429 end=73033429 flgs=0x3}:
+    RTC_WAKEUP #0: Alarm{4e4c55c type 0 when 1798019580000 com.selkawy.app}
+      tag=*walarm*:com.selkawy.app.ADHAN
+      type=0 expectedWhenElapsed=+20h11m35s444ms expectedMaxWhenElapsed=+20h11m35s444ms whenElapsed=+20h11m35s444ms maxWhenElapsed=+20h11m35s444ms when=2026-12-23 09:53:00.000
+      window=0 repeatInterval=0 count=0 flags=0x3
+      Alarm clock:
+--
+      operation=PendingIntent{ab24065: PendingIntentRecord{a46c1ac com.selkawy.app broadcastIntent}}
+Batch{a2613a num=1 start=75627680 end=75627680 flgs=0x9}:
+    ELAPSED_WAKEUP #0: Alarm{23afe0a type 2 when 75627680 com.android.networkstack}
+      tag=*walarm*:DhcpClient.wlan0.REBIND
+--
+    RTC_WAKEUP #0: Alarm{fa6db48 type 0 when 1798029660000 com.selkawy.app}
+      tag=*walarm*:com.selkawy.app.ADHAN
+      type=0 expectedWhenElapsed=+22h59m35s444ms expectedMaxWhenElapsed=+22h59m35s444ms whenElapsed=+22h59m35s444ms maxWhenElapsed=+22h59m35s444ms when=2026-12-23 12:41:00.000
+      window=0 repeatInterval=0 count=0 flags=0x3
+      Alarm clock:
+--
+      operation=PendingIntent{28b7de1: PendingIntentRecord{f75ef57 com.selkawy.app broadcastIntent}}
+Batch{2c55706 num=1 start=86422526 end=86422526 flgs=0x9}:
+    RTC_WAKEUP #0: Alarm{43972d type 0 when 1798032969097 android}
+      tag=*walarm*:EventConditionProvider.EVALUATE
+--
+    com.selkawy.app, u0: -25s830ms, 
+
+  Next wake from idle: Alarm{bbf2b7e type 0 when 1797951600000 com.selkawy.app}
+    tag=*walarm*:com.selkawy.app.ADHAN
+    type=0 expectedWhenElapsed=+1h18m35s444ms expectedMaxWhenElapsed=+1h18m35s444ms whenElapsed=+1h18m35s444ms maxWhenElapsed=+1h18m35s444ms when=2026-12-22 15:00:00.000
+    window=0 repeatInterval=0 count=0 flags=0x3
+    Alarm clock:
+--
+    operation=PendingIntent{11a18df: PendingIntentRecord{da13b52 com.selkawy.app broadcastIntent}}
+
+  Past-due non-wakeup alarms: (none)
+    Number of delayed alarms: 0, total delay time: 0
+--
+    +59ms running, 1 wakeups, 1 alarms: u0a130:com.selkawy.app
+      *walarm*:com.selkawy.app.ADHAN
+    +58ms running, 0 wakeups, 7 alarms: u0a121:com.android.systemui
+      *alarm*:lock_screen_next_alarm
+    +10ms running, 1 wakeups, 1 alarms: u0a67:com.android.providers.calendar
+--
+  u0a130:com.selkawy.app +59ms running, 1 wakeups:
+    +59ms 1 wakes 1 alarms, last -25s830ms:
+      *walarm*:com.selkawy.app.ADHAN
+
+  Stats:
+    REBATCH_ALL_ALARMS: count=48, total=1.8ms, avg=0.038ms, max calls/s=12 max dur/s=0.6ms max time=0.2ms

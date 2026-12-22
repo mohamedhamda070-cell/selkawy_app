@@ -1,0 +1,30 @@
+--------- beginning of main
+--------- beginning of system
+--------- beginning of kernel
+12-22 13:40:58.779  3358  3358 I SelkawyAdhan: alarm fired for dhuhr
+12-22 13:40:58.781  3358  3358 I SelkawyAdhan: foreground service start requested
+12-22 13:40:58.783  3358  3358 I SelkawyAdhan: scheduled asr at Wed Dec 23 12:41:00 UTC 2026
+12-22 13:40:58.784  3358  3358 I SelkawyAdhan: scheduled isha at Tue Dec 22 16:23:00 UTC 2026
+12-22 13:40:58.784  3358  3358 I SelkawyAdhan: scheduled dhuhr at Wed Dec 23 09:53:00 UTC 2026
+12-22 13:40:58.784  3358  3358 I SelkawyAdhan: scheduled fajr at Wed Dec 23 03:14:00 UTC 2026
+12-22 13:40:58.784  3358  3358 I SelkawyAdhan: scheduled maghrib at Tue Dec 22 15:00:00 UTC 2026
+12-22 13:40:58.928  3358  3380 I SelkawyAdhan: remote check https://selkawy-api.mohamedhamda070.workers.dev/audio/adhan-custom -> 404
+12-22 13:40:58.947  3358  3358 I SelkawyAdhan: adhan local playback started, duration ms = 196911
+12-22 13:41:24.993  3358  3358 I SelkawyAdhan: scheduled asr at Wed Dec 23 12:41:00 UTC 2026
+12-22 13:41:24.993  3358  3358 I SelkawyAdhan: scheduled isha at Tue Dec 22 16:23:00 UTC 2026
+12-22 13:41:24.994  3358  3358 I SelkawyAdhan: scheduled dhuhr at Wed Dec 23 09:53:00 UTC 2026
+12-22 13:41:24.994  3358  3358 I SelkawyAdhan: scheduled fajr at Wed Dec 23 03:14:00 UTC 2026
+12-22 13:41:24.994  3358  3358 I SelkawyAdhan: scheduled maghrib at Tue Dec 22 15:00:00 UTC 2026
+12-22 13:41:25.005  3358  3358 I SelkawyAdhan: after-only mode
+12-22 13:41:25.251  3358  3481 I SelkawyAdhan: remote check https://selkawy-api.mohamedhamda070.workers.dev/audio/after-custom -> 404
+12-22 13:41:25.408  3358  3358 I SelkawyAdhan: after-adhan local playback started, duration ms = 68441
+12-22 13:41:32.852  3358  3358 I SelkawyAdhan: scheduled asr at Wed Dec 23 12:41:00 UTC 2026
+12-22 13:41:32.861  3358  3358 I SelkawyAdhan: scheduled isha at Tue Dec 22 16:23:00 UTC 2026
+12-22 13:41:32.862  3358  3358 I SelkawyAdhan: scheduled dhuhr at Wed Dec 23 09:53:00 UTC 2026
+12-22 13:41:32.876  3358  3358 I SelkawyAdhan: scheduled fajr at Wed Dec 23 03:14:00 UTC 2026
+12-22 13:41:32.880  3358  3358 I SelkawyAdhan: scheduled maghrib at Tue Dec 22 15:00:00 UTC 2026
+12-22 13:41:33.031  3358  3358 I SelkawyAdhan: scheduled asr at Wed Dec 23 12:41:00 UTC 2026
+12-22 13:41:33.031  3358  3358 I SelkawyAdhan: scheduled isha at Tue Dec 22 16:23:00 UTC 2026
+12-22 13:41:33.036  3358  3358 I SelkawyAdhan: scheduled dhuhr at Wed Dec 23 09:53:00 UTC 2026
+12-22 13:41:33.037  3358  3358 I SelkawyAdhan: scheduled fajr at Wed Dec 23 03:14:00 UTC 2026
+12-22 13:41:33.037  3358  3358 I SelkawyAdhan: scheduled maghrib at Tue Dec 22 15:00:00 UTC 2026

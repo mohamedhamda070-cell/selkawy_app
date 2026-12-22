@@ -1,0 +1,15 @@
+ACTIVITY MANAGER SERVICES (dumpsys activity services)
+  User 0 active services:
+  * ServiceRecord{245115f u0 com.selkawy.app/.AdhanService}
+    intent={cmp=com.selkawy.app/.AdhanService}
+    packageName=com.selkawy.app
+    processName=com.selkawy.app
+    baseDir=/data/app/~~-rvU3IouQ7WRsCva3g70Yw==/com.selkawy.app-Pj1fnTFA7P7yAz1ITjPs4A==/base.apk
+    dataDir=/data/user/0/com.selkawy.app
+    app=ProcessRecord{3f592bd 3358:com.selkawy.app/u0a130}
+    allowWhileInUsePermissionInFgs=false
+    recentCallingPackage=com.selkawy.app
+    isForeground=true foregroundId=7 foregroundNoti=Notification(channel=adhan_channel shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x62 color=0x00000000 category=alarm vis=PRIVATE)
+    createTime=-20s240ms startingBgTimeout=--
+    lastActivity=-20s240ms restartTime=-20s240ms createdFromFg=false
+    startRequested=true delayedStop=false stopIfKilled=true callStart=true lastStartId=1

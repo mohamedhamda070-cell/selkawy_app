@@ -1,0 +1,17 @@
+--------- beginning of main
+--------- beginning of system
+12-22 13:39:53.364   501  1787 I ActivityManager: Killing 2133:com.selkawy.app/u0a130 (adj 700): kill background
+12-22 13:39:53.365   501  1787 I ActivityManager: Killing 2230:com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a130i0 (adj 0): isolated not needed
+12-22 13:39:53.408   501   537 W ActivityManager: setHasOverlayUi called on unknown pid: 2133
+--------- beginning of kernel
+12-22 13:40:58.731   501   544 I ActivityManager: Start proc 3358:com.selkawy.app/u0a130 for broadcast {com.selkawy.app/com.selkawy.app.AdhanReceiver}
+12-22 13:40:58.779  3358  3358 I SelkawyAdhan: alarm fired for dhuhr
+12-22 13:40:58.781  3358  3358 I SelkawyAdhan: foreground service start requested
+12-22 13:40:58.783  3358  3358 I SelkawyAdhan: scheduled asr at Wed Dec 23 12:41:00 UTC 2026
+12-22 13:40:58.784  3358  3358 I SelkawyAdhan: scheduled isha at Tue Dec 22 16:23:00 UTC 2026
+12-22 13:40:58.784  3358  3358 I SelkawyAdhan: scheduled dhuhr at Wed Dec 23 09:53:00 UTC 2026
+12-22 13:40:58.784  3358  3358 I SelkawyAdhan: scheduled fajr at Wed Dec 23 03:14:00 UTC 2026
+12-22 13:40:58.784  3358  3358 I SelkawyAdhan: scheduled maghrib at Tue Dec 22 15:00:00 UTC 2026
+12-22 13:40:58.790   501  1012 W ActivityManager: Foreground service started from background can not have location/camera/microphone access: service com.selkawy.app/.AdhanService
+12-22 13:40:58.928  3358  3380 I SelkawyAdhan: remote check https://selkawy-api.mohamedhamda070.workers.dev/audio/adhan-custom -> 404
+12-22 13:40:58.947  3358  3358 I SelkawyAdhan: adhan local playback started, duration ms = 196911

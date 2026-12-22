@@ -1,0 +1,21 @@
+MediaFocusControl dump time: 1:41:19 PM
+Audio Focus stack entries (last is top of stack):
+No external focus policy
+Audio event log: focus commands as seen by MediaFocusControl
+Multi Audio Focus enabled :false
+Other state:
+  mSafeMediaVolumeState=SAFE_MEDIA_VOLUME_DISABLED
+  players:
+  AudioPlaybackConfiguration piid:15 type:android.media.SoundPool u/pid:1000/501 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null
+  AudioPlaybackConfiguration piid:23 type:android.media.SoundPool u/pid:10121/710 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null
+  AudioPlaybackConfiguration piid:31 type:android.media.MediaPlayer u/pid:10130/3358 state:started attr:AudioAttributes: usage=USAGE_ALARM content=CONTENT_TYPE_MUSIC flags=0x800 tags= bundle=null
+  ducked players piids:
+  muted player piids:
+Audio event log: playback activity as reported through PlayerBase
+12-22 13:36:06:545 new player piid:15 uid/pid:1000/501 type:android.media.SoundPool attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null
+12-22 13:36:07:014 new player piid:23 uid/pid:10121/710 type:android.media.SoundPool attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null
+12-22 13:40:58:931 new player piid:31 uid/pid:10130/3358 type:android.media.MediaPlayer attr:AudioAttributes: usage=USAGE_UNKNOWN content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null
+12-22 13:40:58:932 player piid:31 new AudioAttributes:AudioAttributes: usage=USAGE_ALARM content=CONTENT_TYPE_MUSIC flags=0x800 tags= bundle=null
+12-22 13:40:58:946 player piid:31 state:started
+  mScoAudioState: SCO_STATE_INACTIVE
+Audio event log: phone state (logged after successful call to AudioSystem.setPhoneState(int, int))
