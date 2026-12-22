@@ -620,6 +620,13 @@ body.light .fld input,body.light .cinput{color:#241a0c;background:#fffdf6}
         <p class="sub" style="margin:0">سلكاوي مصر</p></div>
     </div>
     <div id="meBox"></div>
+    <!-- selkawy-dl-v2 -->
+    <div class="card" id="adhanPermCard" style="margin:calc(var(--u)*16) calc(var(--u)*22);padding:calc(var(--u)*18)">
+      <h3 class="gold" style="margin:0 0 calc(var(--u)*6);font-size:calc(var(--u)*22)">الأذان في الخلفية</h3>
+      <p class="small mut" id="adhanPermState" style="margin:0 0 calc(var(--u)*12)">علشان الأذان يشتغل والتطبيق مقفول، التطبيق محتاج صلاحية الإشعارات والمنبه الدقيق.</p>
+      <button class="btnGold" id="adhanPermBtn" style="width:100%">ظبط صلاحيات الأذان</button>
+      <button class="btnGhost" id="adhanTestBtn" style="width:100%;margin-top:calc(var(--u)*10)">جرّب الأذان بعد دقيقتين</button>
+    </div>
   </main>
 
 
@@ -2143,16 +2150,20 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
   window.showScreen = showScreen;
 
   // ---------- التنزيلات ----------
-  function dlNative() {
-    return (window.AndroidBridge && window.AndroidBridge.download) ? window.AndroidBridge : null;
+  // ---------- التنزيلات (MediaStore bridge) ----------
+  function dlBridge() {
+    return (window.AndroidBridge && window.AndroidBridge.saveFile) ? window.AndroidBridge : null;
   }
+  function dlNative() { return dlBridge(); }
   function dlList() {
+    var out = [];
     try {
-      if (window.AndroidBridge && window.AndroidBridge.downloadsJson) {
-        return JSON.parse(window.AndroidBridge.downloadsJson());
+      if (window.AndroidBridge && window.AndroidBridge.listDownloads) {
+        var raw = JSON.parse(window.AndroidBridge.listDownloads() || '[]');
+        for (var i = 0; i < raw.length; i++) out.push({ name: raw[i].name, size: raw[i].size, uri: raw[i].uri, status: 8 });
       }
     } catch (e) {}
-    return [];
+    return out;
   }
   function dlFind(name) {
     var l = dlList();
@@ -2164,10 +2175,7 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
     return a ? a.url : null;
   }
   function dlNameFor(s) { return 'selkawy-' + s.n + '.mp3'; }
-  function dlIsDone(s) {
-    var st = dlFind(dlNameFor(s));
-    return !!(st && st.status === 8);
-  }
+  function dlIsDone(s) { return !!dlFind(dlNameFor(s)); }
   function dlPaint(btn, s) {
     if (!btn) return;
     btn.classList.remove('busy');
@@ -2177,47 +2185,52 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
   function dlStart(n, btn) {
     var s = (window.RECITATIONS || []).filter(function (x) { return x.n === n; })[0];
     if (!s) return;
-    var url = dlUrlFor(s);
-    if (!url) { toast('مفيش ملف صوتي للسورة دي'); return; }
-    var nat = dlNative();
+    var nat = dlBridge();
     if (!nat) { toast('التنزيل بيشتغل جوه تطبيق الأندرويد'); return; }
     var name = dlNameFor(s);
     if (dlIsDone(s)) { toast('السورة متحمّلة بالفعل'); dlPaint(btn, s); return; }
-    var id = '';
-    try { id = String(nat.download(url, name)); } catch (e) { id = 'err'; }
-    if (id.indexOf('err') === 0) { toast('مش قادر أبدأ التنزيل'); return; }
+    var url = dlUrlFor(s);
+    if (!url) { toast('مفيش ملف صوتي للسورة دي'); return; }
     if (btn) { btn.classList.add('busy'); btn.textContent = '…'; }
     toast('بيتنزّل: ' + s.name);
-    var tries = 0;
-    var t = setInterval(function () {
-      tries++;
-      var st = dlFind(name);
-      if (st && st.status === 8) {
-        clearInterval(t); dlPaint(btn, s); toast('خلص التنزيل: ' + s.name); renderDownloads();
-      } else if (st && st.status === 16) {
-        clearInterval(t); if (btn) { btn.classList.remove('busy'); btn.textContent = '⤓'; } toast('فشل التنزيل — جرّب تاني');
-      } else if (tries > 900) {
-        clearInterval(t); if (btn) { btn.classList.remove('busy'); btn.textContent = '⤓'; }
-      }
-    }, 2000);
+    fetch(url).then(function (r) { return r.blob(); }).then(function (blob) {
+      var fr = new FileReader();
+      fr.onload = function () {
+        var data = String(fr.result).split(',')[1];
+        var res = '';
+        try { res = String(nat.saveFile(name, 'audio/mpeg', data)); } catch (e) { res = 'err:' + e; }
+        if (res.indexOf('ok:') === 0) {
+          dlPaint(btn, s);
+          toast('خلص التنزيل: ' + s.name);
+          if (window.renderDownloads) window.renderDownloads();
+        } else {
+          if (btn) { btn.classList.remove('busy'); btn.textContent = '⤓'; }
+          toast('فشل التنزيل — جرّب تاني');
+        }
+      };
+      fr.readAsDataURL(blob);
+    }).catch(function () {
+      if (btn) { btn.classList.remove('busy'); btn.textContent = '⤓'; }
+      toast('فشل التنزيل — اتأكد من النت');
+    });
   }
   function dlDelete(name) {
+    var f = dlFind(name);
     try {
-      if (window.AndroidBridge && window.AndroidBridge.deleteDownload) window.AndroidBridge.deleteDownload(name);
+      if (f && window.AndroidBridge && window.AndroidBridge.deleteDownload) window.AndroidBridge.deleteDownload(f.uri);
     } catch (e) {}
-    renderDownloads();
-    var rows = document.querySelectorAll('.dlbtn');
-    Array.prototype.forEach.call(rows, function (b) {
-      var n = parseInt(b.getAttribute('data-dl'), 10);
-      var s = (window.RECITATIONS || []).filter(function (x) { return x.n === n; })[0];
-      if (s) dlPaint(b, s);
+    if (window.renderDownloads) window.renderDownloads();
+    Array.prototype.forEach.call(document.querySelectorAll('.dlbtn'), function (b) {
+      var nn = parseInt(b.getAttribute('data-dl'), 10);
+      var ss = (window.RECITATIONS || []).filter(function (x) { return x.n === nn; })[0];
+      if (ss) dlPaint(b, ss);
     });
     toast('اتمسح');
   }
   function renderDownloads() {
     var box = document.getElementById('dlList');
     if (!box) return;
-    var l = dlList().filter(function (d) { return d.status === 8 || d.status === 1 || d.status === 2 || d.status === 4; });
+    var l = dlList();
     var sub = document.getElementById('dlSub');
     if (sub) sub.textContent = l.length ? (l.length + ' ملف محفوظ — تشتغل من غير نت') : 'مفيش تنزيلات لسه';
     if (!l.length) {
@@ -2225,13 +2238,12 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
       return;
     }
     box.innerHTML = l.map(function (d) {
-      var label = d.name.replace(/^selkawy-/, 'سورة ').replace(/\.mp3$/, '');
-      var size = d.total ? (Math.round(d.total / 1048576) + ' ميجا') : '';
-      var pct = (d.status === 8) ? '' : (' · ' + (d.total ? Math.round(d.done * 100 / d.total) + '%' : 'بيتنزّل'));
+      var label = String(d.name).replace(/^selkawy-/, 'سورة ').replace(/\.mp3$/, '');
+      var size = d.size ? (Math.round(d.size / 1048576 * 10) / 10 + ' ميجا') : '';
       return '<div class="dlrow"><div><div class="dln">' + label + '</div>' +
-        '<div class="dls">' + size + pct + '</div></div>' +
+        '<div class="dls">' + size + '</div></div>' +
         '<div class="row" style="gap:calc(var(--u)*8)">' +
-        (d.status === 8 ? '<button data-play="' + d.name + '">تشغيل</button>' : '') +
+        '<button data-play="' + d.name + '">تشغيل</button>' +
         '<button class="del" data-del="' + d.name + '">مسح</button></div></div>';
     }).join('');
     Array.prototype.forEach.call(box.querySelectorAll('[data-del]'), function (b) {
@@ -2239,10 +2251,8 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
     });
     Array.prototype.forEach.call(box.querySelectorAll('[data-play]'), function (b) {
       b.addEventListener('click', function () {
-        var name = b.getAttribute('data-play');
-        var src = window.AndroidBridge ? ('https://appassets.androidplatform.net/downloads/' + encodeURIComponent(name)) : '';
-        if (!src) { toast('التشغيل بيشتغل جوه التطبيق'); return; }
-        if (window.playStory) window.playStory(src, 'تلاوة محفوظة');
+        var f = dlFind(b.getAttribute('data-play'));
+        if (f && window.AndroidBridge && window.AndroidBridge.openDownload) window.AndroidBridge.openDownload(f.uri);
         else toast('مش قادر أشغّل');
       });
     });
@@ -2333,7 +2343,7 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
     });
     initBanner();
     var bdl = document.getElementById('btnDl');
-    if (bdl) bdl.addEventListener('click', function () { renderDownloads(); showScreen('screenDl'); });
+    if (bdl) bdl.addEventListener('click', function () { renderDownloads(); showScreen('screenDownloads'); });
     var bdb = document.getElementById('btnDlBack');
     if (bdb) bdb.addEventListener('click', function () { showScreen('screenQuran'); });
     var yc = document.getElementById('ytClose');
@@ -2408,6 +2418,45 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
     var t = document.querySelector('.tab[data-tab=ebti]');
     if (t) t.addEventListener('click', function () { window.showScreen('screenEbtihalat'); });
   });
+})();
+</script>
+<script>
+(function () {
+  function state() {
+    var el = document.getElementById('adhanPermState');
+    if (!el || !window.AndroidBridge || !window.AndroidBridge.permissionState) return;
+    try {
+      var p = JSON.parse(window.AndroidBridge.permissionState());
+      var bad = [];
+      if (!p.notif) bad.push('الإشعارات');
+      if (!p.exact) bad.push('المنبه الدقيق');
+      if (!p.battery) bad.push('التشغيل في الخلفية');
+      el.textContent = bad.length ? ('محتاج تفعّل: ' + bad.join(' + ')) : 'تمام — الأذان هيشتغل والتطبيق مقفول.';
+    } catch (e) {}
+  }
+  function wire() {
+    var card = document.getElementById('adhanPermCard');
+    var btn = document.getElementById('adhanPermBtn');
+    var tb = document.getElementById('adhanTestBtn');
+    if (!card || !btn) return;
+    if (!window.AndroidBridge || !window.AndroidBridge.openPermissionSettings) { card.style.display = 'none'; return; }
+    btn.addEventListener('click', function () { try { window.AndroidBridge.openPermissionSettings(); } catch (e) {} });
+    if (tb) {
+      if (!window.AndroidBridge.testAdhan) tb.style.display = 'none';
+      else tb.addEventListener('click', function () {
+        try { window.AndroidBridge.testAdhan(120); } catch (e) {}
+        toast('هيشتغل بعد دقيقتين — اقفل التطبيق واستنى');
+      });
+    }
+    state();
+  }
+  document.addEventListener('DOMContentLoaded', wire);
+  setTimeout(wire, 400);
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (t && t.getAttribute && t.getAttribute('data-tab') === 'me') setTimeout(state, 300);
+  }, true);
+  setInterval(state, 8000);
 })();
 </script>
 </body>
