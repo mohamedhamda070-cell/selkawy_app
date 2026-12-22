@@ -55,8 +55,8 @@ jobs:
                   applicationId = "com.selkawy.app"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 8
-                  versionName = "1.0.6"
+                  versionCode = 9
+                  versionName = "1.0.7"
               }
 
               signingConfigs {
@@ -416,7 +416,7 @@ jobs:
           EOF_MAIN
           cat > app/src/main/java/com/selkawy/app/Adhan.kt <<'EOF_ADHAN'
           package com.selkawy.app
-
+          
           import android.app.AlarmManager
           import android.app.Notification
           import android.app.NotificationChannel
@@ -428,20 +428,25 @@ jobs:
           import android.content.Intent
           import android.media.AudioAttributes
           import android.media.MediaPlayer
+          import android.net.Uri
+          import android.os.Build
           import android.os.IBinder
+          import android.util.Log
           import java.util.Calendar
-
+          
           object AdhanScheduler {
-
+          
               private const val PREFS = "adhan_prefs"
               const val CHANNEL = "adhan_channel"
+              const val SOUND_CHANNEL = "adhan_sound_v1"
+              private const val TAG = "SelkawyAdhan"
               private val PRAYERS = listOf("fajr", "dhuhr", "asr", "maghrib", "isha")
               private val NAMES = mapOf(
                   "fajr" to "الفجر", "dhuhr" to "الظهر", "asr" to "العصر",
                   "maghrib" to "المغرب", "isha" to "العشاء"
               )
               private val REQ = mapOf("fajr" to 101, "dhuhr" to 102, "asr" to 103, "maghrib" to 104, "isha" to 105)
-
+          
               fun ensureChannel(ctx: Context) {
                   val mgr = ctx.getSystemService(NotificationManager::class.java)
                   if (mgr.getNotificationChannel(CHANNEL) == null) {
@@ -451,25 +456,36 @@ jobs:
                       ch.enableVibration(true)
                       mgr.createNotificationChannel(ch)
                   }
+                  if (mgr.getNotificationChannel(SOUND_CHANNEL) == null) {
+                      val ch = NotificationChannel(SOUND_CHANNEL, "أذان (صوت)", NotificationManager.IMPORTANCE_HIGH)
+                      ch.description = "صوت الأذان لما التشغيل الكامل مش متاح"
+                      val attrs = AudioAttributes.Builder()
+                          .setUsage(AudioAttributes.USAGE_ALARM)
+                          .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                          .build()
+                      ch.setSound(Uri.parse("android.resource://" + ctx.packageName + "/" + R.raw.adhan), attrs)
+                      ch.enableVibration(true)
+                      mgr.createNotificationChannel(ch)
+                  }
               }
-
+          
               fun save(ctx: Context, times: Map<String, Int>) {
                   val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                   for ((k, v) in times) sp.putInt(k, v)
                   sp.apply()
               }
-
+          
               fun load(ctx: Context): Map<String, Int> {
                   val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                   val out = HashMap<String, Int>()
                   for (k in PRAYERS) if (sp.contains(k)) out[k] = sp.getInt(k, 0)
                   return out
               }
-
+          
               fun scheduleAll(ctx: Context, times: Map<String, Int>) {
                   for ((k, minutes) in times) scheduleOne(ctx, k, minutes)
               }
-
+          
               fun scheduleOne(ctx: Context, key: String, minutesOfDay: Int) {
                   val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
                   val cal = Calendar.getInstance().apply {
@@ -479,7 +495,7 @@ jobs:
                       set(Calendar.MILLISECOND, 0)
                   }
                   if (cal.timeInMillis <= System.currentTimeMillis()) cal.add(Calendar.DAY_OF_YEAR, 1)
-
+          
                   val intent = Intent(ctx, AdhanReceiver::class.java).apply {
                       action = "com.selkawy.app.ADHAN"
                       putExtra("prayer", key)
@@ -489,56 +505,93 @@ jobs:
                       ctx, REQ[key] ?: key.hashCode(), intent,
                       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                   )
-
+          
                   try {
-                      if (android.os.Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
+                      if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
+                          Log.w(TAG, "exact alarm not permitted, using inexact for " + key)
                           am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
                       } else {
                           am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
                       }
-                  } catch (e: SecurityException) {
-                      am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+                      Log.i(TAG, "scheduled " + key + " at " + cal.time)
+                  } catch (e: Exception) {
+                      Log.e(TAG, "schedule failed for " + key + ": " + e.message)
+                      try {
+                          am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+                      } catch (e2: Exception) {
+                          Log.e(TAG, "inexact schedule failed too: " + e2.message)
+                      }
                   }
               }
-
+          
+              fun notifyFallback(ctx: Context, prayer: String, why: String) {
+                  try {
+                      ensureChannel(ctx)
+                      val mgr = ctx.getSystemService(NotificationManager::class.java)
+                      val open = PendingIntent.getActivity(
+                          ctx, 0, Intent(ctx, MainActivity::class.java),
+                          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                      )
+                      val n: Notification = Notification.Builder(ctx, SOUND_CHANNEL)
+                          .setSmallIcon(R.drawable.ic_launcher)
+                          .setContentTitle("أذان " + prayerName(prayer))
+                          .setContentText("بصوت الشيخ محمود حامد السلكاوي")
+                          .setCategory(Notification.CATEGORY_ALARM)
+                          .setAutoCancel(true)
+                          .setContentIntent(open)
+                          .build()
+                      mgr.notify(9, n)
+                      Log.i(TAG, "fallback sound notification posted: " + why)
+                  } catch (e: Exception) {
+                      Log.e(TAG, "fallback notification failed: " + e.message)
+                  }
+              }
+          
               fun rescheduleFromPrefs(ctx: Context) {
                   val t = load(ctx)
                   if (t.isNotEmpty()) scheduleAll(ctx, t)
               }
-
+          
               fun prayerName(key: String): String = NAMES[key] ?: "الصلاة"
           }
-
+          
           class AdhanReceiver : BroadcastReceiver() {
               override fun onReceive(context: Context, intent: Intent) {
                   val prayer = intent.getStringExtra("prayer") ?: "fajr"
                   val minutes = intent.getIntExtra("minutes", -1)
-
-                  val svc = Intent(context, AdhanService::class.java).putExtra("prayer", prayer)
-                  context.startForegroundService(svc)
-
+                  Log.i("SelkawyAdhan", "alarm fired for " + prayer)
+                  AdhanScheduler.ensureChannel(context)
+                  try {
+                      val svc = Intent(context, AdhanService::class.java).putExtra("prayer", prayer)
+                      if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(svc) else context.startService(svc)
+                      Log.i("SelkawyAdhan", "foreground service start requested")
+                  } catch (e: Exception) {
+                      Log.e("SelkawyAdhan", "foreground service refused: " + e.message)
+                      AdhanScheduler.notifyFallback(context, prayer, "fgs:" + (e.message ?: ""))
+                  }
                   if (minutes >= 0) AdhanScheduler.scheduleOne(context, prayer, minutes)
                   AdhanScheduler.rescheduleFromPrefs(context)
               }
           }
-
+          
           class BootReceiver : BroadcastReceiver() {
               override fun onReceive(context: Context, intent: Intent) {
                   AdhanScheduler.ensureChannel(context)
                   AdhanScheduler.rescheduleFromPrefs(context)
+                  Log.i("SelkawyAdhan", "boot: rescheduled")
               }
           }
-
+          
           class AdhanService : Service() {
-
+          
               private var player: MediaPlayer? = null
-
+          
               override fun onBind(intent: Intent?): IBinder? = null
-
+          
               override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
                   val prayer = intent?.getStringExtra("prayer") ?: ""
                   val title = if (prayer == "تجربة") "تجربة الأذان" else "أذان " + AdhanScheduler.prayerName(prayer)
-
+          
                   val open = PendingIntent.getActivity(
                       this, 0, Intent(this, MainActivity::class.java),
                       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -551,29 +604,36 @@ jobs:
                       .setCategory(Notification.CATEGORY_ALARM)
                       .setContentIntent(open)
                       .build()
-
+          
                   startForeground(7, notif)
-
-                  if (player == null) {
-                      player = MediaPlayer.create(this, R.raw.adhan)?.apply {
-                          setAudioAttributes(
-                              AudioAttributes.Builder()
-                                  .setUsage(AudioAttributes.USAGE_ALARM)
-                                  .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                  .build()
-                          )
-                          setOnCompletionListener { stopSelf() }
-                          setOnErrorListener { _, _, _ -> stopSelf(); true }
-                      }
-                  }
+          
                   try {
+                      if (player == null) {
+                          val attrs = AudioAttributes.Builder()
+                              .setUsage(AudioAttributes.USAGE_ALARM)
+                              .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                              .build()
+                          val mp = MediaPlayer()
+                          mp.setAudioAttributes(attrs)
+                          val afd = resources.openRawResourceFd(R.raw.adhan)
+                          mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                          afd.close()
+                          mp.prepare()
+                          mp.setOnCompletionListener { stopSelf() }
+                          mp.setOnErrorListener { _, _, _ -> stopSelf(); true }
+                          player = mp
+                          Log.i("SelkawyAdhan", "player ready, duration ms = " + mp.duration)
+                      }
                       player?.start()
+                      Log.i("SelkawyAdhan", "adhan playback started")
                   } catch (e: Exception) {
+                      Log.e("SelkawyAdhan", "playback failed: " + e.message)
+                      AdhanScheduler.notifyFallback(this, prayer, "play:" + (e.message ?: ""))
                       stopSelf()
                   }
                   return START_NOT_STICKY
               }
-
+          
               override fun onDestroy() {
                   try {
                       player?.stop()
@@ -666,27 +726,23 @@ jobs:
             adb shell pm grant com.selkawy.app android.permission.ACCESS_COARSE_LOCATION || true
             adb shell pm grant com.selkawy.app android.permission.POST_NOTIFICATIONS || true
             adb shell am start -n com.selkawy.app/.MainActivity || true
-            sleep 40
+            sleep 45
             adb exec-out screencap -p > ci/01-home.png || true
-            adb shell input touchscreen tap 806 1818 || true
-            sleep 30
-            adb exec-out screencap -p > ci/02-quran.png || true
-            adb shell input touchscreen tap 222 875 || true
-            sleep 30
-            adb exec-out screencap -p > ci/03-reader.png || true
-            adb shell uiautomator dump /sdcard/ui3.xml || true
-            adb pull /sdcard/ui3.xml ci/ui3.xml || true
-            adb shell input touchscreen tap 300 1194 || true
-            sleep 20
-            adb exec-out screencap -p > ci/04-yt.png || true
-            adb shell input touchscreen tap 669 1194 || true
-            sleep 25
-            adb exec-out screencap -p > ci/05-yt2.png || true
-            adb shell input touchscreen tap 451 1194 || true
-            sleep 40
-            adb exec-out screencap -p > ci/06-me.png || true
-            adb shell uiautomator dump /sdcard/ui4.xml || true
-            adb pull /sdcard/ui4.xml ci/ui4.xml || true
+            adb shell dumpsys alarm | grep -i -A3 selkawy > ci/alarms-before.txt || true
+            adb shell am force-stop com.selkawy.app || true
+            sleep 3
+            adb logcat -c || true
+            adb shell am broadcast -n com.selkawy.app/.AdhanReceiver -a com.selkawy.app.ADHAN --es prayer dhuhr --ei minutes 900 || true
+            sleep 15
+            adb logcat -d -s SelkawyAdhan:V AndroidRuntime:E ActivityManager:I MediaPlayer:I > ci/logcat.txt || true
+            adb shell dumpsys activity services com.selkawy.app > ci/services.txt || true
+            adb shell dumpsys audio > ci/audio.txt || true
+            adb shell dumpsys notification --noredact | grep -i -B2 -A6 selkawy > ci/notif.txt || true
+            adb shell cmd statusbar expand-notifications || true
+            sleep 4
+            adb exec-out screencap -p > ci/09-notif.png || true
+            adb shell cmd statusbar collapse || true
+            adb shell dumpsys alarm | grep -i -A3 selkawy > ci/alarms-after.txt || true
       - name: Attach screenshots to release
         if: always()
         uses: softprops/action-gh-release@v2
@@ -694,16 +750,13 @@ jobs:
           tag_name: latest
           files: |
             ci/01-home.png
-            ci/02-quran.png
-            ci/03-reader.png
-            ci/04-yt.png
-            ci/05-yt2.png
-            ci/06-me.png
-            ci/07-google.png
-            ci/08-google2.png
-            ci/ui6.xml
-            ci/ui7.xml
-            ci/ui4.xml
+            ci/09-notif.png
+            ci/logcat.txt
+            ci/services.txt
+            ci/audio.txt
+            ci/notif.txt
+            ci/alarms-before.txt
+            ci/alarms-after.txt
             ci/tap.log
           overwrite_files: true
       - name: Commit screenshots
