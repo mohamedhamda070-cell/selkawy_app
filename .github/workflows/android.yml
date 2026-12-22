@@ -1,4 +1,4 @@
-name: Build APK
+name: Build APK (remote UI)
 
 on:
   push:
@@ -55,8 +55,8 @@ jobs:
                   applicationId = "com.selkawy.app"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 3
-                  versionName = "1.0.2"
+                  versionCode = 6
+                  versionName = "1.0.4"
               }
 
               signingConfigs {
@@ -108,7 +108,7 @@ jobs:
               <application
                   android:allowBackup="true"
                   android:icon="@drawable/ic_launcher"
-                  android:label="السلكاوي"
+                  android:label="سلكاوي مصر"
                   android:roundIcon="@drawable/ic_launcher"
                   android:supportsRtl="true"
                   android:usesCleartextTraffic="false"
@@ -186,6 +186,10 @@ jobs:
                   web.settings.userAgentString =
                       "Mozilla/5.0 (Linux; Android 13; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36"
                   web.webViewClient = object : WebViewClient() {
+                      override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+                          if (request.isForMainFrame) view.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
+                      }
+
                       override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                           val u = request.url
                           if (u.host != "appassets.androidplatform.net") return null
@@ -215,7 +219,7 @@ jobs:
                   }
                   web.webChromeClient = WebChromeClient()
                   web.addJavascriptInterface(Bridge(), "AndroidBridge")
-                  web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
+                  web.loadUrl("https://mohamedhamda070-cell.github.io/selkawy_app/")
 
                   askPermissions()
                   AdhanScheduler.ensureChannel(this)
@@ -586,12 +590,75 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk selkawy.apk
           ls -la selkawy.apk
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: selkawy.apk
+
       - name: Publish to release latest
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: السلكاوي
+          name: سلكاوي مصر
           body: آخر نسخة من تطبيق السلكاوي (تثبيت فوق النسخة القديمة).
           files: selkawy.apk
           make_latest: true
           overwrite_files: true
+
+  verify:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Emulator check
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            mkdir -p ci
+            adb install -r selkawy.apk
+            adb shell am start -n com.selkawy.app/.MainActivity
+            sleep 40
+            adb exec-out screencap -p > ci/01-home.png
+            adb shell uiautomator dump /sdcard/ui1.xml || true
+            adb pull /sdcard/ui1.xml ci/ui1.xml || true
+            W=$(adb shell wm size | tr -d '\r' | awk -Fx '{print $1}' | awk -F': ' '{print $2}')
+            H=$(adb shell wm size | tr -d '\r' | awk -Fx '{print $2}')
+            echo "screen $W x $H"
+            adb shell input tap $((W*27/100)) $((H*95/100))
+            sleep 6
+            adb exec-out screencap -p > ci/02-quran.png
+            adb shell uiautomator dump /sdcard/ui2.xml || true
+            adb pull /sdcard/ui2.xml ci/ui2.xml || true
+            adb shell input tap $((W*20/100)) $((H*33/100))
+            sleep 6
+            adb exec-out screencap -p > ci/03-reader.png
+            adb shell uiautomator dump /sdcard/ui3.xml || true
+            adb pull /sdcard/ui3.xml ci/ui3.xml || true
+            adb shell input tap $((W*50/100)) $((H*30/100))
+            sleep 14
+            adb exec-out screencap -p > ci/04-yt.png
+            adb shell uiautomator dump /sdcard/ui4.xml || true
+            adb pull /sdcard/ui4.xml ci/ui4.xml || true
+      - name: Commit screenshots
+        if: always()
+        run: |
+          git config user.name ci
+          git config user.email ci@users.noreply.github.com
+          git checkout -b ci-shots || git checkout ci-shots
+          git add -A ci
+          git commit -m "ci: emulator screenshots [skip ci]" || true
+          git push -f origin ci-shots || true
