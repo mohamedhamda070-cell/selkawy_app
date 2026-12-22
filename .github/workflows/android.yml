@@ -440,7 +440,6 @@ jobs:
                           callback.invoke(origin, true, false)
                       }
 
-                      override fun onCreateWindow
                       override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message): Boolean {
                           val popup = WebView(this@MainActivity)
                           popup.settings.javaScriptEnabled = true
