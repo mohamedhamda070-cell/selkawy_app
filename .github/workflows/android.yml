@@ -650,21 +650,23 @@ jobs:
             W=$(adb shell wm size | tr -d '\r' | awk -Fx '{print $1}' | awk -F': ' '{print $2}')
             H=$(adb shell wm size | tr -d '\r' | awk -Fx '{print $2}')
             echo "screen $W x $H"
-            adb shell input tap $((W*27/100)) $((H*95/100))
+            adb shell input tap $((W*75/100)) $((H*79/100))
             sleep 7
             adb exec-out screencap -p > ci/02-quran.png
             adb shell uiautomator dump /sdcard/ui2.xml || true
             adb pull /sdcard/ui2.xml ci/ui2.xml || true
-            adb shell input tap $((W*22/100)) $((H*33/100))
+            adb shell input tap $((W*62/100)) $((H*32/100))
             sleep 7
             adb exec-out screencap -p > ci/03-reader.png
             adb shell uiautomator dump /sdcard/ui3.xml || true
             adb pull /sdcard/ui3.xml ci/ui3.xml || true
             adb shell input tap $((W*50/100)) $((H*45/100))
-            sleep 18
+            sleep 20
             adb exec-out screencap -p > ci/04-yt.png
             adb shell uiautomator dump /sdcard/ui4.xml || true
             adb pull /sdcard/ui4.xml ci/ui4.xml || true
+            sleep 15
+            adb exec-out screencap -p > ci/05-yt2.png
             adb shell dumpsys package com.selkawy.app | grep -E "versionName|versionCode" | head -3 || true
       - name: Attach screenshots to release
         if: always()
@@ -676,6 +678,7 @@ jobs:
             ci/02-quran.png
             ci/03-reader.png
             ci/04-yt.png
+            ci/05-yt2.png
             ci/tap.log
           overwrite_files: true
       - name: Commit screenshots
