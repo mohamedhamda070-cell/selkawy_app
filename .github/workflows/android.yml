@@ -668,30 +668,21 @@ jobs:
             adb shell am start -n com.selkawy.app/.MainActivity || true
             sleep 40
             adb exec-out screencap -p > ci/01-home.png || true
-            adb shell input touchscreen tap 274 1818 || true
-            sleep 30
-            adb exec-out screencap -p > ci/06-me.png || true
-            adb shell input touchscreen tap 572 884 || true
-            sleep 45
-            adb exec-out screencap -p > ci/07-google.png || true
-            adb shell uiautomator dump /sdcard/ui7.xml || true
-            adb pull /sdcard/ui7.xml ci/ui7.xml || true
-            sleep 35
-            adb exec-out screencap -p > ci/08-google2.png || true
-            adb shell input keyevent 4 || true
-            sleep 10
             adb shell input touchscreen tap 806 1818 || true
-            sleep 25
+            sleep 30
             adb exec-out screencap -p > ci/02-quran.png || true
             adb shell input touchscreen tap 222 875 || true
-            sleep 25
+            sleep 30
             adb exec-out screencap -p > ci/03-reader.png || true
+            adb shell uiautomator dump /sdcard/ui3.xml || true
+            adb pull /sdcard/ui3.xml ci/ui3.xml || true
             adb shell input touchscreen tap 540 1000 || true
-            sleep 40
+            sleep 45
             adb exec-out screencap -p > ci/04-yt.png || true
             adb shell uiautomator dump /sdcard/ui4.xml || true
             adb pull /sdcard/ui4.xml ci/ui4.xml || true
-            adb shell dumpsys package com.selkawy.app | grep -E "versionName" | head -2 || true
+            sleep 20
+            adb exec-out screencap -p > ci/05-yt2.png || true
       - name: Attach screenshots to release
         if: always()
         uses: softprops/action-gh-release@v2
