@@ -674,24 +674,37 @@ jobs:
             adb exec-out screencap -p > ci/01-home.png
             adb shell uiautomator dump /sdcard/ui1.xml >/dev/null 2>&1 || true
             adb pull /sdcard/ui1.xml ci/ui1.xml || true
-            python3 tap.py "القرآن" 27 95
+            python3 tap.py "القرآن" 27 95 2>&1 | tee -a ci/tap.log
             sleep 7
             adb exec-out screencap -p > ci/02-quran.png
             adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1 || true
             adb pull /sdcard/ui2.xml ci/ui2.xml || true
-            python3 tap.py "طارق العناني" 22 33
+            python3 tap.py "طارق العناني" 22 33 2>&1 | tee -a ci/tap.log
             sleep 7
             adb exec-out screencap -p > ci/03-reader.png
             adb shell uiautomator dump /sdcard/ui3.xml >/dev/null 2>&1 || true
             adb pull /sdcard/ui3.xml ci/ui3.xml || true
-            python3 tap.py "سورة البقرة كاملة" 50 45
+            python3 tap.py "سورة البقرة كاملة" 50 45 2>&1 | tee -a ci/tap.log
             sleep 18
             adb exec-out screencap -p > ci/04-yt.png
             adb shell uiautomator dump /sdcard/ui4.xml >/dev/null 2>&1 || true
             adb pull /sdcard/ui4.xml ci/ui4.xml || true
-            adb shell dumpsys package com.selkawy.app | grep -E "versionName|versionCode" | head -3
+            adb shell dumpsys package com.selkawy.app | grep -E "versionName|versionCode" | head -3 | tee -a ci/tap.log
+      - name: Attach screenshots to release
+        if: always()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          files: |
+            ci/01-home.png
+            ci/02-quran.png
+            ci/03-reader.png
+            ci/04-yt.png
+            ci/tap.log
+          overwrite_files: true
       - name: Commit screenshots
         if: always()
+        continue-on-error: true
         run: |
           git config user.name ci
           git config user.email ci@users.noreply.github.com
