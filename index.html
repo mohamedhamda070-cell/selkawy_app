@@ -683,6 +683,20 @@ body.light .fld input,body.light .cinput{color:#241a0c;background:#fffdf6}
       <div style="width:calc(var(--u)*74)"></div>
     </div>
     <div id="adminBody"></div>
+    <!-- selkawy-sounds-v1 -->
+    <div class="card" id="soundCard" style="margin:calc(var(--u)*16) calc(var(--u)*22);padding:calc(var(--u)*16)">
+      <h3 class="gold" style="margin:0 0 calc(var(--u)*6)">أصوات الأذان</h3>
+      <p class="small mut" id="soundState" style="margin:0 0 calc(var(--u)*10)">بيتم التحقق…</p>
+      <label class="small">صوت الأذان (mp3)</label>
+      <input type="file" id="upAdhan" accept="audio/mpeg" class="small" style="width:100%">
+      <button class="btnGold" id="upAdhanBtn" style="width:100%;margin-top:calc(var(--u)*6)">ارفع صوت الأذان</button>
+      <label class="small" style="display:block;margin-top:calc(var(--u)*14)">صوت بعد الأذان (mp3)</label>
+      <input type="file" id="upAfter" accept="audio/mpeg" class="small" style="width:100%">
+      <button class="btnGold" id="upAfterBtn" style="width:100%;margin-top:calc(var(--u)*6)">ارفع صوت بعد الأذان</button>
+      <button class="btnGhost" id="testAdhanSnd" style="width:100%;margin-top:calc(var(--u)*12)">جرّب صوت الأذان</button>
+      <button class="btnGhost" id="testAfterSnd" style="width:100%;margin-top:calc(var(--u)*8)">جرّب صوت بعد الأذان</button>
+      <p class="small mut" style="margin:calc(var(--u)*10) 0 0">الأصوات بتوصل للتطبيق من غير تحديث. لو النت قطع، التطبيق بيرجع للصوت المحلي.</p>
+    </div>
   </main>
 
 
@@ -2473,6 +2487,59 @@ if (stBack) stBack.addEventListener('click', function(){ showScreen('screenHome'
     if (t && t.getAttribute && t.getAttribute('data-tab') === 'me') setTimeout(state, 300);
   }, true);
   setInterval(state, 8000);
+})();
+</script>
+<script>
+(function () {
+  var API = 'https://selkawy-api.mohamedhamda070.workers.dev';
+  function tok() { try { return localStorage.getItem('selkawy_token') || ''; } catch (e) { return ''; } }
+  function head(key) {
+    return fetch(API + '/audio/' + key, { method: 'GET', headers: { range: 'bytes=0-1' } })
+      .then(function (r) { return r.ok || r.status === 206; })
+      .catch(function () { return false; });
+  }
+  function state() {
+    var el = document.getElementById('soundState');
+    if (!el) return;
+    Promise.all([head('adhan-custom'), head('after-custom')]).then(function (r) {
+      el.textContent = 'الأذان: ' + (r[0] ? 'صوت مخصص مرفوع ✓' : 'الصوت الافتراضي') +
+        ' — بعد الأذان: ' + (r[1] ? 'صوت مخصص مرفوع ✓' : 'الصوت الافتراضي');
+    });
+  }
+  function upload(key, inputId, btnId) {
+    var inp = document.getElementById(inputId);
+    var btn = document.getElementById(btnId);
+    if (!inp || !inp.files || !inp.files[0]) { toast('اختار ملف الأول'); return; }
+    var f = inp.files[0];
+    if (!tok()) { toast('سجّل دخول الأول'); return; }
+    btn.textContent = 'بيرفع…';
+    fetch(API + '/admin/audio/' + key, {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + tok(), 'content-type': f.type || 'audio/mpeg' },
+      body: f
+    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        btn.textContent = key === 'adhan-custom' ? 'ارفع صوت الأذان' : 'ارفع صوت بعد الأذان';
+        if (res.ok) { toast('اترفع ✓ — التطبيق هيستخدمه من الأذان الجاي'); state(); }
+        else toast('فشل الرفع: ' + ((res.j && res.j.error) || 'خطأ'));
+      })
+      .catch(function () { btn.textContent = 'فشل'; toast('الرفع فشل — اتأكد من النت'); });
+  }
+  function play(key) {
+    var a = new Audio(API + '/audio/' + key + '?t=' + Date.now());
+    a.play().then(function () {}).catch(function () { toast('مفيش صوت مخصص مرفوع'); });
+  }
+  function wire() {
+    var b1 = document.getElementById('upAdhanBtn');
+    if (!b1) return;
+    b1.addEventListener('click', function () { upload('adhan-custom', 'upAdhan', 'upAdhanBtn'); });
+    document.getElementById('upAfterBtn').addEventListener('click', function () { upload('after-custom', 'upAfter', 'upAfterBtn'); });
+    document.getElementById('testAdhanSnd').addEventListener('click', function () { play('adhan-custom'); });
+    document.getElementById('testAfterSnd').addEventListener('click', function () { play('after-custom'); });
+    state();
+  }
+  document.addEventListener('DOMContentLoaded', wire);
+  setTimeout(wire, 500);
 })();
 </script>
 </body>
