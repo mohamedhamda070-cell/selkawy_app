@@ -642,54 +642,30 @@ jobs:
             adb shell pm grant com.selkawy.app android.permission.ACCESS_FINE_LOCATION || true
             adb shell pm grant com.selkawy.app android.permission.ACCESS_COARSE_LOCATION || true
             adb shell pm grant com.selkawy.app android.permission.POST_NOTIFICATIONS || true
-            cat > tap.py <<'PY'
-            import re, subprocess, sys
-            target = sys.argv[1]
-            fx, fy = int(sys.argv[2]), int(sys.argv[3])
-            def sh(c):
-                return subprocess.run(c, shell=True, capture_output=True, text=True).stdout
-            sh("adb shell uiautomator dump /sdcard/ui.xml")
-            xml = sh("adb shell cat /sdcard/ui.xml")
-            found = None
-            for attr in ("text", "content-desc"):
-                for m in re.finditer(attr + r'="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml):
-                    if target in m.group(1):
-                        x1, y1, x2, y2 = map(int, m.groups()[1:])
-                        found = ((x1 + x2) // 2, (y1 + y2) // 2)
-                        break
-                if found:
-                    break
-            if found:
-                print("tap-by-text", target, found, flush=True)
-                sh("adb shell input tap %d %d" % found)
-            else:
-                nums = re.findall(r'\d+', sh("adb shell wm size"))
-                w, h = int(nums[0]), int(nums[1])
-                x, y = w * fx // 100, h * fy // 100
-                print("tap-fallback", target, x, y, flush=True)
-                sh("adb shell input tap %d %d" % (x, y))
-            PY
             adb shell am start -n com.selkawy.app/.MainActivity
             sleep 35
             adb exec-out screencap -p > ci/01-home.png
-            adb shell uiautomator dump /sdcard/ui1.xml >/dev/null 2>&1 || true
+            adb shell uiautomator dump /sdcard/ui1.xml || true
             adb pull /sdcard/ui1.xml ci/ui1.xml || true
-            python3 tap.py "القرآن" 27 95 2>&1 | tee -a ci/tap.log
+            W=$(adb shell wm size | tr -d '\r' | awk -Fx '{print $1}' | awk -F': ' '{print $2}')
+            H=$(adb shell wm size | tr -d '\r' | awk -Fx '{print $2}')
+            echo "screen $W x $H"
+            adb shell input tap $((W*27/100)) $((H*95/100))
             sleep 7
             adb exec-out screencap -p > ci/02-quran.png
-            adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1 || true
+            adb shell uiautomator dump /sdcard/ui2.xml || true
             adb pull /sdcard/ui2.xml ci/ui2.xml || true
-            python3 tap.py "طارق العناني" 22 33 2>&1 | tee -a ci/tap.log
+            adb shell input tap $((W*22/100)) $((H*33/100))
             sleep 7
             adb exec-out screencap -p > ci/03-reader.png
-            adb shell uiautomator dump /sdcard/ui3.xml >/dev/null 2>&1 || true
+            adb shell uiautomator dump /sdcard/ui3.xml || true
             adb pull /sdcard/ui3.xml ci/ui3.xml || true
-            python3 tap.py "سورة البقرة كاملة" 50 45 2>&1 | tee -a ci/tap.log
+            adb shell input tap $((W*50/100)) $((H*45/100))
             sleep 18
             adb exec-out screencap -p > ci/04-yt.png
-            adb shell uiautomator dump /sdcard/ui4.xml >/dev/null 2>&1 || true
+            adb shell uiautomator dump /sdcard/ui4.xml || true
             adb pull /sdcard/ui4.xml ci/ui4.xml || true
-            adb shell dumpsys package com.selkawy.app | grep -E "versionName|versionCode" | head -3 | tee -a ci/tap.log
+            adb shell dumpsys package com.selkawy.app | grep -E "versionName|versionCode" | head -3 || true
       - name: Attach screenshots to release
         if: always()
         uses: softprops/action-gh-release@v2
