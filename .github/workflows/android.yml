@@ -676,7 +676,7 @@ jobs:
             adb exec-out screencap -p > ci/03-reader.png || true
             adb shell uiautomator dump /sdcard/ui3.xml || true
             adb pull /sdcard/ui3.xml ci/ui3.xml || true
-            adb shell input touchscreen tap 540 1000 || true
+            adb shell input touchscreen tap 669 1194 || true
             sleep 45
             adb exec-out screencap -p > ci/04-yt.png || true
             adb shell uiautomator dump /sdcard/ui4.xml || true
