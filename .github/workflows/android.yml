@@ -666,37 +666,25 @@ jobs:
             adb shell pm grant com.selkawy.app android.permission.ACCESS_COARSE_LOCATION || true
             adb shell pm grant com.selkawy.app android.permission.POST_NOTIFICATIONS || true
             adb shell am start -n com.selkawy.app/.MainActivity
-            sleep 35
+            sleep 40
             adb exec-out screencap -p > ci/01-home.png
-            adb shell uiautomator dump /sdcard/ui1.xml || true
-            adb pull /sdcard/ui1.xml ci/ui1.xml || true
-            W=$(python3 -c "import struct;d=open('ci/01-home.png','rb').read(33);print(struct.unpack('>I',d[16:20])[0])")
-            H=$(python3 -c "import struct;d=open('ci/01-home.png','rb').read(33);print(struct.unpack('>I',d[20:24])[0])")
-            echo "screen $W x $H"
-            adb shell input tap $((W*75/100)) $((H*79/100))
-            sleep 45
+            adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | tee -a ci/tap.log || true
+            adb shell input touchscreen tap 806 1818
+            sleep 25
             adb exec-out screencap -p > ci/02-quran.png
             adb shell uiautomator dump /sdcard/ui2.xml || true
             adb pull /sdcard/ui2.xml ci/ui2.xml || true
-            adb shell input tap $((W*62/100)) $((H*32/100))
-            sleep 45
-            adb exec-out screencap -p > ci/03-reader.png
-            adb shell uiautomator dump /sdcard/ui3.xml || true
-            adb pull /sdcard/ui3.xml ci/ui3.xml || true
-            adb shell input tap $((W*50/100)) $((H*45/100))
-            sleep 60
-            adb exec-out screencap -p > ci/04-yt.png
-            adb shell uiautomator dump /sdcard/ui4.xml || true
-            adb pull /sdcard/ui4.xml ci/ui4.xml || true
-            sleep 15
-            adb exec-out screencap -p > ci/05-yt2.png
-            adb shell input tap $((W*34/100)) $((H*79/100))
-            sleep 60
+            adb shell input swipe 274 1818 274 1818 120
+            sleep 25
             adb exec-out screencap -p > ci/06-me.png
-            adb shell input tap $((W*50/100)) $((H*30/100))
-            sleep 60
-            adb exec-out screencap -p > ci/07-google.png
+            adb shell uiautomator dump /sdcard/ui6.xml || true
+            adb pull /sdcard/ui6.xml ci/ui6.xml || true
+            grep -o "text=\"[^\"]*\" [^>]*bounds=\"[^\"]*\"" ci/ui6.xml | head -40 | tee -a ci/tap.log || true
+            adb shell input touchscreen tap 540 700
             sleep 40
+            adb exec-out screencap -p > ci/07-google.png
+            adb shell uiautomator dump /sdcard/ui7.xml || true
+            adb pull /sdcard/ui7.xml ci/ui7.xml || true
             adb exec-out screencap -p > ci/08-google2.png
             adb shell dumpsys package com.selkawy.app | grep -E "versionName|versionCode" | head -3 || true
       - name: Attach screenshots to release
@@ -713,6 +701,8 @@ jobs:
             ci/06-me.png
             ci/07-google.png
             ci/08-google2.png
+            ci/ui6.xml
+            ci/ui7.xml
             ci/tap.log
           overwrite_files: true
       - name: Commit screenshots
